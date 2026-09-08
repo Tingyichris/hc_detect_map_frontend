@@ -1,0 +1,55 @@
+import { defineStore } from "pinia";
+import { api, type TrackMapDoc } from "@/api/rest";
+import { connectLiveFeed, type ServerMsg } from "@/api/ws";
+
+interface LivePlate {
+  gid: string;
+  s: number;
+  class: string;
+  status: string;
+  confidence: number;
+}
+
+export const useTrackStore = defineStore("track", {
+  state: () => ({
+    map: null as TrackMapDoc | null,
+    plates: [] as LivePlate[],
+    countByClass: {} as Record<string, number>,
+    countTotal: 0,
+    integrity: "estimated",
+    cameraStates: {} as Record<string, { state: string; reason: string }>,
+    loopSecondsEst: 0,
+    beltMoving: true,
+    recentPickups: [] as Array<{ table_id: string; class: string; ts: number; confidence: number }>,
+    _disconnect: null as null | (() => void),
+  }),
+  actions: {
+    async loadMap() {
+      this.map = await api.currentMap();
+    },
+    start() {
+      if (this._disconnect) return;
+      this._disconnect = connectLiveFeed((m: ServerMsg) => this._onMsg(m));
+    },
+    stop() {
+      this._disconnect?.();
+      this._disconnect = null;
+    },
+    _onMsg(m: ServerMsg) {
+      if (m.type === "plates") {
+        this.plates = m.plates;
+        this.countByClass = m.count_by_class;
+        this.countTotal = m.count_total;
+        this.integrity = m.integrity;
+      } else if (m.type === "camera_status") {
+        this.cameraStates[m.camera_id] = { state: m.state, reason: m.reason };
+      } else if (m.type === "pickup") {
+        this.recentPickups.unshift(m);
+        this.recentPickups = this.recentPickups.slice(0, 50);
+      } else if (m.type === "belt") {
+        this.beltMoving = m.moving;
+        this.loopSecondsEst = m.loop_seconds_est;
+      }
+    },
+  },
+});
