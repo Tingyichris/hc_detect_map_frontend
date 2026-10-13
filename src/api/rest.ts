@@ -9,6 +9,16 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
   return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
 }
 
+async function upload<T>(path: string, body: FormData): Promise<T> {
+  const res = await fetch(BASE + path, {
+    method: "POST",
+    headers: { Authorization: "Bearer dev" },
+    body,
+  });
+  if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
+  return (await res.json()) as T;
+}
+
 export interface CameraInfo {
   id: string;
   role: string;
@@ -22,11 +32,33 @@ export interface TrackMapDoc {
   floorplan: { image_id: string; width_px: number; height_px: number };
   track: { path_px: [number, number][]; closed: boolean; approx_loop_seconds?: number };
   cameras: Array<Record<string, unknown>>;
+  _editor?: { author_path_px?: [number, number][]; poly_mode?: boolean };
+}
+export interface MapSummary {
+  version: number;
+  active: boolean;
+  author?: string | null;
+}
+export interface FloorplanUpload {
+  id: string;
+  url: string;
+  filename: string;
+  width_px: number;
+  height_px: number;
 }
 
 export const api = {
   currentMap: () => req<TrackMapDoc>("/maps/current"),
-  listMaps: () => req<Array<{ version: number; active: boolean }>>("/maps"),
+  floorplanFileUrl: (id: string) => `${BASE}/floorplans/${encodeURIComponent(id)}/file`,
+  uploadFloorplan: (file: File, width: number, height: number) => {
+    const body = new FormData();
+    body.append("file", file);
+    body.append("width_px", String(width));
+    body.append("height_px", String(height));
+    return upload<FloorplanUpload>("/floorplans", body);
+  },
+  listMaps: () => req<MapSummary[]>("/maps"),
+  getMap: (v: number) => req<TrackMapDoc & { active?: boolean }>(`/maps/${v}`),
   saveMap: (doc: unknown) => req<{ version: number }>("/maps", { method: "POST", body: JSON.stringify(doc) }),
   activateMap: (v: number) => req(`/maps/${v}/activate`, { method: "POST" }),
   cameras: () => req<CameraInfo[]>("/cameras"),

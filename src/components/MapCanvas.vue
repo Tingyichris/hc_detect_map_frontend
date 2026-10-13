@@ -1,73 +1,430 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { TrackGeometry, type Pt } from "@/lib/trackGeometry";
+import { buildArcs, coverAt } from "@/lib/coverage";
 
 // Shared canvas: floor-plan image + track path + camera markers + live plate dots.
 // The editor extends this with click handling; the dashboard uses it read-only.
 const props = defineProps<{
   imageUrl: string | null;
   path: Pt[];
+  controlPath?: Pt[];
   closed: boolean;
-  cameras: Array<{ id: string; marker_px?: Pt; role?: string; state?: string }>;
-  plates: Array<{ gid: string; s: number; class: string; status: string }>;
+  cameras: Array<{
+    id: string;
+    marker_px?: Pt;
+    role?: string;
+    state?: string;
+    view_span_px?: Pt[];
+    counting_point_px?: Pt;
+    pickup_zone_px?: Pt[];
+    span_auto?: boolean; // editor-only: span auto-seeded, not yet confirmed (WI-12)
+  }>;
+  plates: Array<{ gid: string; s: number; class: string; color?: string; status: string }>;
   classColors: Record<string, string>;
+  // editor-only decorations; the dashboard leaves these undefined
+  showVertices?: boolean;
+  selectedVertex?: number | null;
+  selectedCameraId?: string | null;
+  hoverVertex?: number | null;
+  hoverCameraId?: string | null;
+  hoverSeg?: Pt | null;
+  hideIds?: boolean;
+  showDirection?: boolean;
+  drawing?: boolean; // draw tool active: render open + show rubber band to `rubber`
+  rubber?: Pt | null;
+  snapClose?: boolean; // cursor is over the first point, releasing will close the loop
+  coverage?: boolean; // shade track green/yellow/red by how many view_span arcs cover each point
+  // pan/zoom: world (image px) -> canvas px is  p * scale + (ox, oy)
+  view?: { scale: number; ox: number; oy: number };
 }>();
+
+// Above this many control points the editor stops drawing every one as a labelled handle.
+// An auto-expanded conveyor outline is ~75 points; a hand-clicked one is under 20.
+const DENSE_PATH = 24;
 
 const canvas = ref<HTMLCanvasElement | null>(null);
 const img = ref<HTMLImageElement | null>(null);
-const geom = computed(() => new TrackGeometry(props.path, props.closed));
+const geom = computed(() => new TrackGeometry(props.path, props.closed && !props.drawing));
+const editPath = computed(() => props.controlPath ?? props.path);
+const animatedPositions = new Map<
+  string,
+  { start: number; current: number; target: number; started: number }
+>();
+let animationFrame = 0;
+
+function ring(ctx: CanvasRenderingContext2D, p: Pt, r: number, color: string, w = 2) {
+  ctx.beginPath();
+  ctx.arc(p[0], p[1], r, 0, Math.PI * 2);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = w;
+  ctx.stroke();
+}
+
+function arrowHead(ctx: CanvasRenderingContext2D, x: number, y: number, ang: number) {
+  const s = 7;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(ang);
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(-s, -s * 0.6);
+  ctx.lineTo(-s, s * 0.6);
+  ctx.closePath();
+  ctx.fillStyle = "#7f8a9c";
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawSushiPlate(ctx: CanvasRenderingContext2D, p: Pt, color: string, predicted: boolean) {
+  const [x, y] = p;
+  ctx.save();
+  ctx.globalAlpha = predicted ? 0.5 : 1;
+  ctx.shadowColor = "rgba(0,0,0,0.35)";
+  ctx.shadowBlur = 6;
+  ctx.shadowOffsetY = 2;
+
+  ctx.beginPath();
+  ctx.arc(x, y, 10, 0, Math.PI * 2);
+  ctx.fillStyle = color;
+  ctx.fill();
+
+  ctx.shadowColor = "transparent";
+  ctx.beginPath();
+  ctx.arc(x, y, 7, 0, Math.PI * 2);
+  ctx.fillStyle = "#f7f1e8";
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.arc(x, y, 4.2, 0, Math.PI * 2);
+  ctx.fillStyle = "#ffffff";
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.ellipse(x, y - 0.3, 4.6, 2.4, -0.25, 0, Math.PI * 2);
+  ctx.fillStyle = color;
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.arc(x - 2.2, y - 1.1, 1, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(255,255,255,0.62)";
+  ctx.fill();
+
+  if (predicted) {
+    ctx.setLineDash([2, 2]);
+    ctx.beginPath();
+    ctx.arc(x, y, 12, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(207,214,228,0.75)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 
 function draw() {
   const c = canvas.value;
   if (!c) return;
   const ctx = c.getContext("2d");
   if (!ctx) return;
-  ctx.clearRect(0, 0, c.width, c.height);
+  const v = props.view ?? { scale: 1, ox: 0, oy: 0 };
+  const g = geom.value;
+
+  // background is painted in identity space so panned-out areas stay filled
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = "#f8faf9";
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.setTransform(v.scale, 0, 0, v.scale, v.ox, v.oy);
 
   if (img.value) ctx.drawImage(img.value, 0, 0, c.width, c.height);
-  else {
-    ctx.fillStyle = "#12151c";
-    ctx.fillRect(0, 0, c.width, c.height);
+
+  // control polygon: straight guides between consecutive points, so click order is always legible
+  const controls = editPath.value;
+  if (props.showVertices && controls.length > 1) {
+    ctx.save();
+    ctx.setLineDash([6, 6]);
+    ctx.strokeStyle = "#4a5163";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(controls[0][0], controls[0][1]);
+    for (const [x, y] of controls) ctx.lineTo(x, y);
+    if (props.closed && !props.drawing) ctx.lineTo(controls[0][0], controls[0][1]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
   }
 
-  // track path
+  // smooth track spline
   if (props.path.length > 1) {
     ctx.beginPath();
-    const g = geom.value;
     ctx.moveTo(g.fine[0][0], g.fine[0][1]);
     for (const [x, y] of g.fine) ctx.lineTo(x, y);
-    ctx.strokeStyle = "#3a4152";
+    ctx.strokeStyle = "#d5dfdc";
     ctx.lineWidth = 10;
     ctx.stroke();
+  }
+
+  // coverage overlay: colour each fine segment by how many view_span arcs cover it
+  // (green >=2, yellow 1, red 0). Cameras with no span yet don't contribute.
+  if (props.coverage && props.path.length > 1) {
+    const arcs = buildArcs(g, props.cameras);
+    if (arcs.length) {
+      const L = g.lengthPx;
+      ctx.lineWidth = 12;
+      for (let i = 1; i < g.fine.length; i++) {
+        const sMid = (g.cum[i - 1] + g.cum[i]) / 2 / L;
+        const n = coverAt(g, arcs, sMid);
+        ctx.strokeStyle =
+          n >= 2 ? "rgba(79,209,197,0.55)" : n === 1 ? "rgba(246,196,83,0.55)" : "rgba(224,108,117,0.65)";
+        ctx.beginPath();
+        ctx.moveTo(g.fine[i - 1][0], g.fine[i - 1][1]);
+        ctx.lineTo(g.fine[i][0], g.fine[i][1]);
+        ctx.stroke();
+      }
+    }
+  }
+
+  // travel-direction arrows along the spline
+  if (props.showDirection && props.path.length > 1) {
+    let acc = 0;
+    for (let i = 1; i < g.fine.length; i++) {
+      acc += g.cum[i] - g.cum[i - 1];
+      if (acc >= 140) {
+        acc = 0;
+        const [x0, y0] = g.fine[i - 1];
+        const [x1, y1] = g.fine[i];
+        arrowHead(ctx, x1, y1, Math.atan2(y1 - y0, x1 - x0));
+      }
+    }
+  }
+
+  // rubber band from the last point to the cursor while drawing
+  if (props.drawing && props.rubber && controls.length) {
+    const last = controls[controls.length - 1];
+    ctx.save();
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = "#f6c453";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(last[0], last[1]);
+    ctx.lineTo(props.rubber[0], props.rubber[1]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+    if (props.snapClose && controls.length >= 3) ring(ctx, controls[0], 12, "#f6c453", 2);
+  }
+
+  // per-camera view_span_px: thick highlighted forward arc s0 -> s1 (wraps if closed),
+  // with a "▲ 上游" tag on view_span_px[0] and draggable endpoint handles
+  if (props.path.length > 1) {
+    for (const cam of props.cameras) {
+      const sp = cam.view_span_px;
+      if (!sp || sp.length !== 2) continue;
+      const sel = props.selectedCameraId === cam.id;
+      const s0 = g.nearestS(sp[0]);
+      const len = g.forwardGap(s0, g.nearestS(sp[1]));
+      const steps = Math.max(2, Math.ceil(len * 240));
+      ctx.beginPath();
+      for (let k = 0; k <= steps; k++) {
+        const [x, y] = g.pointAt(s0 + (len * k) / steps);
+        k === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      }
+      // WI-12: an unconfirmed auto-seeded span must not look like calibration data. Draw it
+      // hollow + dashed in a cooler colour so it reads as "a suggestion you still owe us".
+      const auto = !!cam.span_auto;
+      if (auto) ctx.setLineDash([6, 6]);
+      ctx.strokeStyle = auto
+        ? sel
+          ? "rgba(122,162,247,0.85)"
+          : "rgba(122,162,247,0.45)"
+        : sel
+          ? "rgba(246,196,83,0.85)"
+          : "rgba(246,196,83,0.4)";
+      ctx.lineWidth = auto ? 6 : 12;
+      ctx.lineCap = "round";
+      ctx.stroke();
+      ctx.lineCap = "butt";
+      ctx.setLineDash([]);
+      ctx.fillStyle = auto ? (sel ? "#7aa2f7" : "#5a7bb8") : sel ? "#f6c453" : "#b9903a";
+      for (const e of sp) {
+        ctx.beginPath();
+        ctx.arc(e[0], e[1], sel ? 6 : 5, 0, Math.PI * 2);
+        auto ? ((ctx.strokeStyle = ctx.fillStyle), (ctx.lineWidth = 2), ctx.stroke()) : ctx.fill();
+      }
+      if (!props.hideIds) {
+        ctx.fillStyle = auto ? "#7aa2f7" : "#f6c453";
+        ctx.font = "11px system-ui";
+        ctx.fillText(auto ? "▲ 上游(自動)" : "▲ 上游", sp[0][0] + 8, sp[0][1] - 8);
+      }
+
+      // counting_point_px: short tick perpendicular to the track. Dashed = defaulted to the
+      // upstream span edge (unset); solid = operator-placed.
+      const isDefault = !cam.counting_point_px;
+      const cp = cam.counting_point_px ?? sp[0];
+      const sc = g.nearestS(cp);
+      const a = g.pointAt(sc);
+      const b = g.pointAt(sc + 0.002);
+      let nx = -(b[1] - a[1]);
+      let ny = b[0] - a[0];
+      const nl = Math.hypot(nx, ny) || 1;
+      nx = (nx / nl) * 11;
+      ny = (ny / nl) * 11;
+      ctx.save();
+      ctx.setLineDash(isDefault ? [3, 3] : []);
+      ctx.strokeStyle = sel ? "#4fd1c5" : "rgba(79,209,197,0.6)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(cp[0] - nx, cp[1] - ny);
+      ctx.lineTo(cp[0] + nx, cp[1] + ny);
+      ctx.stroke();
+      ctx.restore();
+
+      // pickup_zone_px (optional): thinner dashed inset arc along the track
+      const zn = cam.pickup_zone_px;
+      if (zn && zn.length === 2) {
+        const z0 = g.nearestS(zn[0]);
+        const zlen = g.forwardGap(z0, g.nearestS(zn[1]));
+        const zsteps = Math.max(2, Math.ceil(zlen * 240));
+        ctx.save();
+        ctx.beginPath();
+        for (let k = 0; k <= zsteps; k++) {
+          const [x, y] = g.pointAt(z0 + (zlen * k) / zsteps);
+          k === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+        }
+        ctx.setLineDash([2, 4]);
+        ctx.strokeStyle = sel ? "rgba(224,108,117,0.9)" : "rgba(224,108,117,0.45)";
+        ctx.lineWidth = 4;
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = sel ? "#e06c75" : "#9c5157";
+        for (const e of zn) {
+          ctx.beginPath();
+          ctx.arc(e[0], e[1], sel ? 5 : 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
   }
 
   // cameras
   for (const cam of props.cameras) {
     const p = cam.marker_px;
     if (!p) continue;
+    // coverage mode: cameras without a span yet are not counted — mark them neutral
+    if (props.coverage && (!cam.view_span_px || cam.view_span_px.length !== 2)) {
+      ctx.save();
+      ctx.setLineDash([3, 3]);
+      ring(ctx, p, 16, "#8892a6", 1.5);
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+    if (props.selectedCameraId === cam.id) ring(ctx, p, 14, "#f6c453", 2);
+    if (props.hoverCameraId === cam.id && props.selectedCameraId !== cam.id)
+      ring(ctx, p, 13, "#8892a6", 1.5);
     ctx.beginPath();
     ctx.arc(p[0], p[1], 9, 0, Math.PI * 2);
     ctx.fillStyle =
       cam.state === "online" ? "#4fd1c5" : cam.state === "degraded" ? "#f6c453" : "#e06c75";
     ctx.fill();
-    ctx.fillStyle = "#cfd6e4";
-    ctx.font = "11px system-ui";
-    ctx.fillText(cam.id, p[0] + 12, p[1] + 4);
+    if (!props.hideIds) {
+      ctx.fillStyle = "#435b55";
+      ctx.font = "11px system-ui";
+      ctx.fillText(cam.id, p[0] + 12, p[1] + 4);
+    }
   }
 
-  // plates
+  // plates (dashboard live feed)
   for (const pl of props.plates) {
-    const [x, y] = geom.value.pointAt(pl.s);
+    const [x, y] = g.pointAt(animatedPositions.get(pl.gid)?.current ?? pl.s);
+    drawSushiPlate(
+      ctx,
+      [x, y],
+      pl.color ?? props.classColors[pl.class] ?? "#8892a6",
+      pl.status === "predicted",
+    );
+  }
+
+  // hover affordance for the segment-insert point
+  if (props.hoverSeg) {
     ctx.beginPath();
-    ctx.arc(x, y, 6, 0, Math.PI * 2);
-    ctx.fillStyle = props.classColors[pl.class] ?? "#8892a6";
-    ctx.globalAlpha = pl.status === "predicted" ? 0.45 : 1;
-    ctx.fill();
-    ctx.globalAlpha = 1;
+    ctx.arc(props.hoverSeg[0], props.hoverSeg[1], 5, 0, Math.PI * 2);
+    ctx.strokeStyle = "#f6c453";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+
+  // editor: draggable track vertices (drawn on top).
+  //
+  // D-15 follow-up: 折線化 turns ~5 clicked corners into ~75 control points. Drawing all of
+  // them as 6 px numbered handles buried the track under a chain of overlapping circles
+  // (結果2.png). Past DENSE_PATH the non-interesting points become faint 2 px dots with no
+  // label — the start point, the selection and whatever is hovered stay full size, so the
+  // path is still fully editable, just legible.
+  if (props.showVertices) {
+    const dense = controls.length > DENSE_PATH;
+    controls.forEach(([x, y], i) => {
+      const sel = i === props.selectedVertex;
+      const hov = i === props.hoverVertex;
+      const major = sel || hov || i === 0 || !dense;
+      if (!major) {
+        ctx.beginPath();
+        ctx.arc(x, y, 2, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(231,233,238,0.55)";
+        ctx.fill();
+        return;
+      }
+      ctx.beginPath();
+      ctx.arc(x, y, sel || hov ? 8 : 6, 0, Math.PI * 2);
+      ctx.fillStyle = sel ? "#f6c453" : i === 0 ? "#4fd1c5" : "#e7e9ee";
+      ctx.strokeStyle = "#12151c";
+      ctx.lineWidth = 2;
+      ctx.fill();
+      ctx.stroke();
+      if (hov && !sel) ring(ctx, [x, y], 11, "#8892a6", 1.5);
+      // labels are the worst offender when dense: keep only the ones that mean something
+      if (!props.hideIds && (!dense || sel || hov || i === 0)) {
+        ctx.fillStyle = "#cfd6e4";
+        ctx.font = "11px system-ui";
+        ctx.fillText(i === 0 ? "1 起" : String(i + 1), x + 10, y - 8);
+      }
+    });
   }
 }
 
 onMounted(() => {
+  watch(
+    () => props.plates,
+    (plates) => {
+      const now = performance.now();
+      const live = new Set(plates.map((plate) => plate.gid));
+      for (const gid of animatedPositions.keys()) {
+        if (!live.has(gid)) animatedPositions.delete(gid);
+      }
+      for (const plate of plates) {
+        const prior = animatedPositions.get(plate.gid);
+        animatedPositions.set(plate.gid, {
+          start: prior?.current ?? plate.s,
+          current: prior?.current ?? plate.s,
+          target: plate.s,
+          started: now,
+        });
+      }
+    },
+    { deep: true, immediate: true },
+  );
+
+  const animate = (now: number) => {
+    for (const position of animatedPositions.values()) {
+      const t = Math.min(1, Math.max(0, (now - position.started) / 550));
+      const eased = t * (2 - t);
+      const gap = (position.target - position.start + 1) % 1;
+      position.current = (position.start + gap * eased) % 1;
+    }
+    draw();
+    animationFrame = requestAnimationFrame(animate);
+  };
+  animationFrame = requestAnimationFrame(animate);
+
   watch(
     () => props.imageUrl,
     (url) => {
@@ -89,8 +446,33 @@ onMounted(() => {
     },
     { immediate: true },
   );
-  watch(() => [props.path, props.plates, props.cameras], draw, { deep: true });
+  watch(
+    () => [
+      props.path,
+      props.controlPath,
+      props.plates,
+      props.classColors,
+      props.cameras,
+      props.showVertices,
+      props.selectedVertex,
+      props.selectedCameraId,
+      props.hoverVertex,
+      props.hoverCameraId,
+      props.hoverSeg,
+      props.hideIds,
+      props.showDirection,
+      props.drawing,
+      props.rubber,
+      props.snapClose,
+      props.coverage,
+      props.view,
+    ],
+    draw,
+    { deep: true },
+  );
 });
+
+onUnmounted(() => cancelAnimationFrame(animationFrame));
 
 defineExpose({ canvas, geom });
 </script>
@@ -103,8 +485,8 @@ defineExpose({ canvas, geom });
 .map-canvas {
   width: 100%;
   height: auto;
-  background: #12151c;
-  border: 1px solid #262a34;
-  border-radius: 8px;
+  background: #f8faf9;
+  border: 1px solid #e3ebe8;
+  border-radius: 10px;
 }
 </style>

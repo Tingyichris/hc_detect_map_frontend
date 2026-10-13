@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted } from "vue";
 import MapCanvas from "@/components/MapCanvas.vue";
+import { api } from "@/api/rest";
 import { useSessionsStore } from "@/stores/sessions";
 import { useTrackStore } from "@/stores/track";
 
@@ -18,6 +19,9 @@ const cameras = computed(() =>
     state: track.cameraStates[String(c.id)]?.state ?? "offline",
   })),
 );
+const floorplanUrl = computed(() =>
+  track.map?.floorplan?.image_id ? api.floorplanFileUrl(track.map.floorplan.image_id) : null,
+);
 
 onMounted(async () => {
   await Promise.all([track.loadMap(), sessions.refresh()]);
@@ -28,50 +32,54 @@ onUnmounted(() => track.stop());
 
 <template>
   <div class="dash">
-    <section class="canvas-wrap">
-      <div class="strip">
-        <span>軌道盤數 <strong>{{ track.countTotal }}</strong></span>
-        <span v-for="(n, k) in track.countByClass" :key="k" :style="{ color: classColors[k] }">
-          {{ k }}: {{ n }}
-        </span>
-        <span>繞圈估計 {{ track.loopSecondsEst }}s</span>
-        <span :class="{ warn: track.integrity !== 'ok' }">完整性: {{ track.integrity }}</span>
+    <section class="main-column">
+      <div class="map-card">
+        <div class="card-title"><div><h2>盤子位置</h2><p>位置為鏡頭事件之間的動態估算</p></div></div>
+        <MapCanvas
+          :image-url="floorplanUrl"
+          :path="(track.map?.track.path_px as [number, number][]) ?? []"
+          :closed="track.map?.track.closed ?? true"
+          :cameras="cameras"
+          :plates="track.plates"
+          :class-colors="classColors"
+        />
       </div>
-      <MapCanvas
-        :image-url="null"
-        :path="(track.map?.track.path_px as [number, number][]) ?? []"
-        :closed="track.map?.track.closed ?? true"
-        :cameras="cameras"
-        :plates="track.plates"
-        :class-colors="classColors"
-      />
     </section>
 
     <aside>
-      <h3>各桌</h3>
-      <ul class="tables">
-        <li v-for="s in sessions.open" :key="String(s.id)">
-          <strong>{{ s.table_id }}</strong>
-          <button @click="sessions.close(String(s.table_id))">清桌</button>
-        </li>
-      </ul>
-
-      <h3>最近取盤</h3>
-      <ul class="pickups">
-        <li v-for="(p, i) in track.recentPickups" :key="i">
-          {{ p.table_id }} · {{ p.class }} · {{ p.confidence.toFixed(2) }}
-        </li>
-      </ul>
+      <div class="summary">
+        <div class="metric primary"><small>軌道上的盤子</small><strong>{{ track.countTotal }}</strong></div>
+        <div class="metric"><small>預估繞行時間</small><strong>{{ track.loopSecondsEst || "—" }}<em v-if="track.loopSecondsEst"> 秒</em></strong></div>
+        <div class="metric"><small>系統狀態</small><strong :class="{ warn: track.integrity !== 'ok' }">{{ track.integrity === "ok" ? "正常" : "估算中" }}</strong></div>
+      </div>
+      <section class="side-card"><h3>盤色統計</h3><ul class="legend">
+        <li v-for="(n, k) in track.countByClass" :key="k"><i :style="{ background: classColors[k] }"/><span>{{ k }}</span><strong>{{ n }}</strong></li>
+        <li v-if="!Object.keys(track.countByClass).length" class="empty">目前沒有盤子</li>
+      </ul></section>
+      <section class="side-card"><h3>桌次</h3><ul class="tables">
+        <li v-for="s in sessions.open" :key="String(s.id)"><strong>{{ s.table_id }}</strong><button @click="sessions.close(String(s.table_id))">清桌</button></li>
+        <li v-if="!sessions.open.length" class="empty">目前沒有開啟的桌次</li>
+      </ul></section>
+      <section class="side-card"><h3>最近取盤</h3><ul class="pickups">
+        <li v-for="(p, i) in track.recentPickups.slice(0, 8)" :key="i"><span>{{ p.table_id }}</span><span>{{ p.class }}</span></li>
+        <li v-if="!track.recentPickups.length" class="empty">尚無取盤紀錄</li>
+      </ul></section>
     </aside>
   </div>
 </template>
 
 <style scoped>
-.dash { display: grid; grid-template-columns: 1fr 280px; gap: 16px; }
-.strip { display: flex; gap: 18px; flex-wrap: wrap; padding: 8px 0; font-size: 13px; }
-.strip .warn { color: #f6c453; }
-aside h3 { margin: 12px 0 6px; font-size: 13px; color: #9aa4b2; }
-.tables li { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #20242e; }
-.pickups li { padding: 4px 0; font-size: 12px; color: #b8c0cf; }
-button { background: #2b3040; color: #e7e9ee; border: 1px solid #3a4152; border-radius: 5px; padding: 2px 8px; cursor: pointer; }
+.dash { height: 100%; max-width: 1500px; margin: 0 auto; display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 20px; overflow: hidden; }
+.main-column { min-width: 0; min-height: 0; order: 2; overflow: hidden; }
+.summary { display: grid; gap: 10px; }
+.metric, .map-card, .side-card { background: #fff; border: 1px solid #e0e8e5; border-radius: 14px; box-shadow: 0 5px 18px rgba(32, 63, 55, .045); }
+.metric { padding: 16px 18px; display: flex; flex-direction: column; gap: 4px; }
+.metric small { color: #74817d; }.metric strong { font-size: 23px; color: #29443d; }.metric.primary strong { color: #13705c; }.metric em { font-size: 13px; font-style: normal; font-weight: 500; }.metric .warn { color: #b17b15; }
+.map-card { height: 100%; min-height: 0; padding: 18px; display: flex; flex-direction: column; }.map-card :deep(.map-canvas) { flex: 1; width: 100%; height: 100%; min-height: 0; object-fit: cover; }.card-title { flex: none; display: flex; justify-content: space-between; margin-bottom: 14px; }.card-title h2 { margin: 0; font-size: 17px; }.card-title p { margin: 4px 0 0; color: #7c8985; font-size: 12px; }
+aside { order: 1; display: flex; flex-direction: column; gap: 12px; overflow-y: scroll; padding-right: 8px; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: #8db5aa #edf3f1; }.side-card { padding: 16px; }.side-card h3 { margin: 0 0 12px; font-size: 14px; color: #39534c; }
+aside::-webkit-scrollbar { width: 10px; } aside::-webkit-scrollbar-track { background: #edf3f1; border-radius: 10px; } aside::-webkit-scrollbar-thumb { background: #8db5aa; border: 2px solid #edf3f1; border-radius: 10px; }
+ul { list-style: none; padding: 0; margin: 0; }.legend li, .tables li, .pickups li { min-height: 38px; display: flex; align-items: center; gap: 9px; border-top: 1px solid #edf1f0; font-size: 13px; }.legend li:first-child, .tables li:first-child, .pickups li:first-child { border-top: 0; }.legend i { width: 11px; height: 11px; border-radius: 50%; background: #a5afac; }.legend span { flex: 1; }.legend strong { font-size: 15px; }.tables li { justify-content: space-between; }.pickups li { justify-content: space-between; color: #66736f; }
+button { background: #eef7f4; color: #176653; border: 0; border-radius: 7px; padding: 5px 9px; cursor: pointer; } button:hover { background: #dff0eb; }.empty { color: #98a29f; font-size: 12px; }
+@media (max-width: 950px) { .dash { height: auto; grid-template-columns: 1fr; overflow: visible; } .main-column { order: 1; overflow: visible; } aside { order: 2; display: grid; grid-template-columns: repeat(3, 1fr); overflow: visible; } .summary { grid-column: 1 / -1; grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 650px) { .summary, aside { grid-template-columns: 1fr; } }
 </style>

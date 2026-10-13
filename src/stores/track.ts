@@ -6,6 +6,7 @@ interface LivePlate {
   gid: string;
   s: number;
   class: string;
+  color: string;
   status: string;
   confidence: number;
 }

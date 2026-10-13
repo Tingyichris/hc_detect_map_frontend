@@ -1,0 +1,203 @@
+{
+  "_purpose": "Deterministic synthetic map-editor states for the map-editor batch validator (frontend/docs/plans/map-editor.md). Fixed integer pixels, no randomness. `editor` is the in-memory shape MapEditorView.vue holds (path/closed/cameras); `expect` records what each check below must find. Consumed by test/editorMaps.spec.ts (TS: buildMapDoc + coverage + geometry) and test/fixtures/check_from_dict.py (Python: server TrackMap.from_dict).",
+  "track_px": [[120, 340], [430, 332], [760, 350], [1180, 520], [430, 720], [120, 540]],
+  "open_px": [[100, 100], [300, 120], [520, 140], [760, 160], [980, 180]],
+  "maps": [
+    {
+      "name": "clean-loop-full-coverage",
+      "expect": {
+        "block": null,
+        "coverage": "all-green",
+        "from_dict": "accepts",
+        "warnings": []
+      },
+      "editor": {
+        "path": [[120, 340], [430, 332], [760, 350], [1180, 520], [430, 720], [120, 540]],
+        "closed": true,
+        "cameras": [
+          { "id": "cam_a", "role": "source",
+            "view_span_px": [[120, 340], [1180, 520]], "counting_point_px": [120, 340] },
+          { "id": "cam_b", "role": "table", "table_id": "T01",
+            "view_span_px": [[430, 332], [120, 540]], "counting_point_px": [430, 332],
+            "pickup_zone_px": [[430, 332], [120, 540]] },
+          { "id": "cam_c", "role": "table", "table_id": "T02",
+            "view_span_px": [[1180, 520], [430, 332]], "counting_point_px": [1180, 520] },
+          { "id": "cam_d", "role": "table", "table_id": "T03",
+            "view_span_px": [[430, 720], [760, 350]], "counting_point_px": [430, 720] }
+        ]
+      }
+    },
+    {
+      "name": "coverage-gap",
+      "expect": {
+        "block": null,
+        "coverage": "has-red-has-green-has-yellow",
+        "from_dict": "accepts",
+        "warnings": ["red"]
+      },
+      "editor": {
+        "path": [[120, 340], [430, 332], [760, 350], [1180, 520], [430, 720], [120, 540]],
+        "closed": true,
+        "cameras": [
+          { "id": "cam_g0", "role": "source",
+            "view_span_px": [[120, 340], [430, 332]], "counting_point_px": [120, 340] },
+          { "id": "cam_g1", "role": "table", "table_id": "T05",
+            "view_span_px": [[120, 340], [760, 350]], "counting_point_px": [120, 340] },
+          { "id": "cam_g2", "role": "table", "table_id": "T06",
+            "view_span_px": [[1180, 520], [430, 720]], "counting_point_px": [1180, 520] }
+        ]
+      }
+    },
+    {
+      "name": "save-warnings-red-and-self-only",
+      "expect": {
+        "block": null,
+        "coverage": "has-red-has-yellow",
+        "from_dict": "accepts",
+        "warnings": ["red", "self-only"],
+        "self_only_cam": "cam_w2"
+      },
+      "editor": {
+        "path": [[120, 340], [430, 332], [760, 350], [1180, 520], [430, 720], [120, 540]],
+        "closed": true,
+        "cameras": [
+          { "id": "cam_w1", "role": "source",
+            "view_span_px": [[120, 340], [430, 332]], "counting_point_px": [120, 340] },
+          { "id": "cam_w2", "role": "table", "table_id": "T09",
+            "view_span_px": [[760, 350], [1180, 520]], "counting_point_px": [760, 350],
+            "pickup_zone_px": [[760, 350], [1180, 520]] }
+        ]
+      }
+    },
+    {
+      "name": "span-arc-crosses-s0",
+      "expect": {
+        "block": null,
+        "from_dict": "accepts",
+        "arc_wraps": "cam_wrap"
+      },
+      "editor": {
+        "path": [[120, 340], [430, 332], [760, 350], [1180, 520], [430, 720], [120, 540]],
+        "closed": true,
+        "cameras": [
+          { "id": "cam_wrap", "role": "source",
+            "view_span_px": [[430, 720], [430, 332]], "counting_point_px": [430, 720] }
+        ]
+      }
+    },
+    {
+      "name": "open-path",
+      "expect": {
+        "block": null,
+        "from_dict": "accepts",
+        "coverage": "has-green-has-yellow"
+      },
+      "editor": {
+        "path": [[100, 100], [300, 120], [520, 140], [760, 160], [980, 180]],
+        "closed": false,
+        "cameras": [
+          { "id": "cam_o1", "role": "source",
+            "view_span_px": [[100, 100], [520, 140]], "counting_point_px": [100, 100] },
+          { "id": "cam_o2", "role": "table", "table_id": "T20",
+            "view_span_px": [[300, 120], [980, 180]], "counting_point_px": [300, 120],
+            "pickup_zone_px": [[300, 120], [980, 180]] }
+        ]
+      }
+    },
+    {
+      "name": "degenerate-2point-path",
+      "expect": {
+        "block": "軌道至少需要 3 個點才能存檔。",
+        "block_rule": "path-lt-3",
+        "from_dict": "accepts"
+      },
+      "editor": {
+        "path": [[100, 100], [400, 400]],
+        "closed": false,
+        "cameras": []
+      }
+    },
+    {
+      "name": "duplicate-camera-id",
+      "expect": {
+        "block_rule": "duplicate-id",
+        "block_contains": "鏡頭 id 重複",
+        "from_dict": "accepts"
+      },
+      "editor": {
+        "path": [[120, 340], [430, 332], [760, 350], [1180, 520], [430, 720], [120, 540]],
+        "closed": true,
+        "cameras": [
+          { "id": "cam_dup", "role": "source",
+            "view_span_px": [[120, 340], [430, 332]], "counting_point_px": [120, 340] },
+          { "id": "cam_dup", "role": "source",
+            "view_span_px": [[760, 350], [1180, 520]], "counting_point_px": [760, 350] }
+        ]
+      }
+    },
+    {
+      "name": "table-camera-missing-table-id",
+      "expect": {
+        "block_rule": "table-missing-id",
+        "block_contains": "尚未填桌號 table_id",
+        "from_dict": "accepts"
+      },
+      "editor": {
+        "path": [[120, 340], [430, 332], [760, 350], [1180, 520], [430, 720], [120, 540]],
+        "closed": true,
+        "cameras": [
+          { "id": "cam_notable", "role": "table",
+            "view_span_px": [[120, 340], [760, 350]], "counting_point_px": [120, 340] }
+        ]
+      }
+    },
+    {
+      "name": "counting-point-off-path",
+      "expect": {
+        "block_rule": "point-off-path",
+        "block_contains": "離軌道超過",
+        "off_path_field": "cam_off.counting_point_px",
+        "from_dict": "accepts"
+      },
+      "editor": {
+        "path": [[120, 340], [430, 332], [760, 350], [1180, 520], [430, 720], [120, 540]],
+        "closed": true,
+        "cameras": [
+          { "id": "cam_off", "role": "source",
+            "view_span_px": [[120, 340], [760, 350]], "counting_point_px": [600, 180] }
+        ]
+      }
+    },
+    {
+      "name": "counting-point-outside-span-arc",
+      "expect": {
+        "block_rule": "counting-outside-span",
+        "block_contains": "計數點不在視野範圍弧段內",
+        "from_dict": "accepts"
+      },
+      "editor": {
+        "path": [[120, 340], [430, 332], [760, 350], [1180, 520], [430, 720], [120, 540]],
+        "closed": true,
+        "cameras": [
+          { "id": "cam_cp", "role": "source",
+            "view_span_px": [[120, 340], [430, 332]], "counting_point_px": [760, 350] }
+        ]
+      }
+    },
+    {
+      "name": "camera-missing-span",
+      "expect": {
+        "block_rule": "missing-span",
+        "block_contains": "尚未畫視野範圍 view_span_px",
+        "from_dict": "rejects-KeyError"
+      },
+      "editor": {
+        "path": [[120, 340], [430, 332], [760, 350], [1180, 520], [430, 720], [120, 540]],
+        "closed": true,
+        "cameras": [
+          { "id": "cam_nospan", "role": "source", "counting_point_px": [120, 340] }
+        ]
+      }
+    }
+  ]
+}
