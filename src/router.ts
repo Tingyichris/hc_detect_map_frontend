@@ -5,6 +5,7 @@ export const router = createRouter({
   routes: [
     { path: "/", redirect: "/dashboard" },
     { path: "/dashboard", component: () => import("./views/DashboardView.vue") },
+    { path: "/tables", component: () => import("./views/TablesView.vue") },
     { path: "/editor", component: () => import("./views/MapEditorView.vue") },
     { path: "/review", component: () => import("./views/ReviewView.vue") },
   ],

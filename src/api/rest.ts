@@ -46,6 +46,25 @@ export interface FloorplanUpload {
   width_px: number;
   height_px: number;
 }
+export interface SessionPickup {
+  gid: string;
+  class: string;
+  ts: number;
+  confidence: number;
+  method: string;
+  camera_id: string;
+  review_status: string | null;
+}
+export interface TableSessionDetail {
+  id: number;
+  table_id: string;
+  status: string;
+  opened_at: string;
+  closed_at: string | null;
+  bill: number | null;
+  integrity: string;
+  pickups: SessionPickup[];
+}
 
 export const api = {
   currentMap: () => req<TrackMapDoc>("/maps/current"),
@@ -64,7 +83,7 @@ export const api = {
   cameras: () => req<CameraInfo[]>("/cameras"),
   plateClasses: () => req<Array<{ name: string; price: number; color: string }>>("/plate-classes"),
   sessions: (status = "open") => req<Array<Record<string, unknown>>>(`/sessions?status=${status}`),
-  session: (id: number) => req<Record<string, unknown>>(`/sessions/${id}`),
+  session: (id: number) => req<TableSessionDetail>(`/sessions/${id}`),
   openSession: (t: string) => req(`/sessions/${t}/open`, { method: "POST" }),
   closeSession: (t: string) => req(`/sessions/${t}/close`, { method: "POST" }),
   anomalies: (status = "open") => req<Array<Record<string, unknown>>>(`/anomalies?status=${status}`),

@@ -191,24 +191,35 @@ function redo() {
 function canvasEl(): HTMLCanvasElement | null {
   return (mapRef.value?.canvas as HTMLCanvasElement | undefined) ?? null;
 }
+// The canvas uses object-fit: cover so the map fills the stage. The browser may crop equal
+// amounts from the top/bottom or left/right; getBoundingClientRect() only reports the outer
+// box, so pointer coordinates must include that crop before converting to backing pixels.
+function clientToBacking(c: HTMLCanvasElement, clientX: number, clientY: number) {
+  const r = c.getBoundingClientRect();
+  const fit = Math.max(r.width / c.width, r.height / c.height);
+  const cropX = (c.width * fit - r.width) / 2;
+  const cropY = (c.height * fit - r.height) / 2;
+  return {
+    x: (clientX - r.left + cropX) / fit,
+    y: (clientY - r.top + cropY) / fit,
+    sx: 1 / fit,
+    sy: 1 / fit,
+  };
+}
 // client px -> world (image) px, plus k = one screen pixel expressed in world units
 function toWorld(ev: MouseEvent): { p: Pt; k: number } | null {
   const c = canvasEl();
   if (!c) return null;
-  const r = c.getBoundingClientRect();
-  const sx = c.width / r.width;
-  const sy = c.height / r.height;
-  const cx = (ev.clientX - r.left) * sx;
-  const cy = (ev.clientY - r.top) * sy;
-  return { p: [(cx - view.ox) / view.scale, (cy - view.oy) / view.scale], k: sx / view.scale };
+  const p = clientToBacking(c, ev.clientX, ev.clientY);
+  return {
+    p: [(p.x - view.ox) / view.scale, (p.y - view.oy) / view.scale],
+    k: p.sx / view.scale,
+  };
 }
 function toBacking(ev: MouseEvent): { x: number; y: number; sx: number; sy: number } | null {
   const c = canvasEl();
   if (!c) return null;
-  const r = c.getBoundingClientRect();
-  const sx = c.width / r.width;
-  const sy = c.height / r.height;
-  return { x: (ev.clientX - r.left) * sx, y: (ev.clientY - r.top) * sy, sx, sy };
+  return clientToBacking(c, ev.clientX, ev.clientY);
 }
 const dist = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
@@ -294,6 +305,7 @@ function setPathKeepingCameraAnchors(next: Pt[]) {
   const anchors = captureCameraAnchors();
   path.value = next;
   restoreCameraAnchors(anchors);
+  syncSpansBetweenCameras();
 }
 function hitEnd(arr: Pt[] | undefined, p: Pt, r: number): number | null {
   if (!arr) return null;
@@ -426,7 +438,11 @@ function onDown(ev: MouseEvent) {
     }
     pushHistory();
     const id = nextCamId();
-    cameras.value = [...cameras.value, { id, marker_px: t.p, role: "table", ...autoSpan(t.p) }];
+    cameras.value = [
+      ...cameras.value,
+      { id, marker_px: slideOnTrack(t.p) ?? t.p, role: "table" },
+    ];
+    syncSpansBetweenCameras();
     selCam.value = id;
     selVertex.value = null;
     drag = { kind: "camera", id };
@@ -504,7 +520,10 @@ function onMove(ev: MouseEvent) {
       }
     } else if (d.kind === "camera") {
       const c = cameras.value.find((x) => x.id === d.id);
-      if (c) c.marker_px = t.p;
+      if (c) {
+        c.marker_px = slideOnTrack(t.p) ?? t.p;
+        syncSpansBetweenCameras();
+      }
     } else {
       // span / zone endpoint: slide it along the track (always snapped, no tolerance)
       const c = cameras.value.find((x) => x.id === d.id);
@@ -515,6 +534,7 @@ function onMove(ev: MouseEvent) {
         if (d.kind === "span") {
           c.view_span_px = nu;
           c.span_auto = false; // WI-12: adjusting an endpoint is a human confirming the span
+          syncSpansBetweenCameras();
         } else c.pickup_zone_px = nu;
       }
     }
@@ -659,6 +679,7 @@ function removeVertex(i: number) {
 function removeCamera(id: string) {
   pushHistory();
   cameras.value = cameras.value.filter((c) => c.id !== id);
+  syncSpansBetweenCameras();
   if (selCam.value === id) selCam.value = null;
 }
 function swapSpan(id: string) {
@@ -683,6 +704,28 @@ function autoSpan(marker: Pt): Partial<Cam> {
     view_span_px: [g.pointAt(s - AUTO_HALF_SPAN_S), g.pointAt(s + AUTO_HALF_SPAN_S)],
     span_auto: true,
   };
+}
+
+// A view is the track segment bounded by two adjacent cameras. Camera markers are projected
+// onto the track, ordered by travel direction, then each camera owns the segment up to the
+// next camera. This keeps the editor and fusion segment model identical and removes arbitrary
+// hand-drawn field-of-view endpoints.
+function syncSpansBetweenCameras() {
+  if (renderPath.value.length < 2 || cameras.value.length < 2) return;
+  const g = new TrackGeometry(renderPath.value, closed.value);
+  const ordered = cameras.value
+    .map((cam) => ({ cam, s: g.nearestS(cam.marker_px) }))
+    .sort((a, b) => a.s - b.s);
+  for (let i = 0; i < ordered.length; i++) {
+    const current = ordered[i];
+    const next = ordered[(i + 1) % ordered.length];
+    const start = g.pointAt(current.s);
+    const end = g.pointAt(next.s);
+    current.cam.marker_px = start;
+    current.cam.view_span_px = [start, end];
+    current.cam.counting_point_px = start;
+    current.cam.span_auto = false;
+  }
 }
 // Any deliberate act on the span means a human has looked at it.
 function confirmSpan(id: string) {
@@ -890,6 +933,7 @@ function applyMap(m: TrackMapDoc) {
       if (cam.pickup_zone_px) cam.pickup_zone_px = cam.pickup_zone_px.map((p) => newG.pointAt(oldG.nearestS(p)));
     }
   }
+  syncSpansBetweenCameras();
   loadedVersion.value = m.version ?? null;
   selectedVersion.value = loadedVersion.value;
 }
@@ -964,6 +1008,7 @@ function goGuideStep(n: number) {
 }
 
 async function save() {
+  syncSpansBetweenCameras();
   const block = preSaveBlock();
   if (block) {
     alert(block);
@@ -1074,7 +1119,7 @@ function errText(e: unknown): string {
         <span class="step-help">依輸送帶方向逐一點選轉角，最後點回起點完成軌道。</span>
       </template>
       <template v-else-if="guideStep === 3"><button class="primary" @click="tool = 'camera'">在地圖上放置鏡頭</button><span class="step-help">沿輸送帶順序點選鏡頭所在位置。</span></template>
-      <template v-else-if="guideStep === 4"><span class="step-help">從右側逐台選擇鏡頭，填寫桌號並確認視野範圍。</span></template>
+      <template v-else-if="guideStep === 4"><span class="step-help">逐台填寫桌號；視野會自動連接到下一台鏡頭。</span></template>
       <template v-else><button class="primary" :disabled="!!blocking" @click="save">儲存並建立地圖版本</button><span class="step-help">確認右側項目全部完成後再儲存。</span></template>
 
       <div class="toolbar-end">
@@ -1219,18 +1264,18 @@ function errText(e: unknown): string {
           <div v-if="guideStep === 4 && selCamObj" class="submode">
             <h5>{{ selCamObj.id }} · 軌道上的點</h5>
             <div class="tools">
-              <button :class="{ on: pickMode === 'span' }" @click="pickMode = 'span'">
-                視野範圍 {{ selCamObj.span_auto ? "自動" : `${spanCount}/2` }}
+              <button disabled :class="{ on: pickMode === 'span' }">
+                相鄰鏡頭區段 · 自動
               </button>
-              <button :class="{ on: pickMode === 'count' }" @click="pickMode = 'count'">
-                計數點 {{ selCamObj.counting_point_px ? "✓" : "預設" }}
+              <button disabled :class="{ on: pickMode === 'count' }">
+                鏡頭位置 · 自動
               </button>
               <button :class="{ on: pickMode === 'zone' }" @click="pickMode = 'zone'">
                 取貨區 {{ zoneCount === 2 ? "✓" : "無" }}
               </button>
             </div>
             <p v-if="pickMode === 'span'" class="hint">
-              點軌道放上/下游 2 點 · 拖曳端點沿軌道移動 · 右鍵鏡頭可「交換上下游」。第一點為<b>上游 ▲</b>。
+              此鏡頭到軌道方向的下一台鏡頭，會自動形成一個完整監控區段；移動鏡頭時同步更新。
             </p>
             <!-- WI-10 (D-7ii): operators ask why this must be marked at all. The answer comes
                  straight from mqtt-contract.md: the Pi reports pos_norm relative to its OWN
@@ -1250,10 +1295,6 @@ function errText(e: unknown): string {
             </p>
             <p v-if="trackMiss" class="warn">請點在軌道線上(誤差 {{ TRACK_HIT_PX }}px 內)</p>
             <div class="row">
-              <button v-if="spanCount" @click="clearSpan(selCamObj.id)">清除範圍</button>
-              <button v-if="selCamObj.counting_point_px" @click="clearCounting(selCamObj.id)">
-                清除計數點
-              </button>
               <button v-if="zoneCount" @click="clearZone(selCamObj.id)">清除取貨區</button>
             </div>
           </div>

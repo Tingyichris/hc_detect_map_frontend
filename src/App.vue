@@ -8,6 +8,7 @@ import { RouterLink, RouterView } from "vue-router";
       <div class="brand"><span class="brand-mark">鮨</span><strong>盤況中心</strong></div>
       <nav aria-label="主要功能">
         <RouterLink to="/dashboard">即時監控</RouterLink>
+        <RouterLink to="/tables">桌位瀏覽</RouterLink>
         <RouterLink to="/editor">地圖設定</RouterLink>
         <RouterLink to="/review">事件覆核</RouterLink>
       </nav>

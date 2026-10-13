@@ -79,7 +79,9 @@ function arrowHead(ctx: CanvasRenderingContext2D, x: number, y: number, ang: num
 function drawSushiPlate(ctx: CanvasRenderingContext2D, p: Pt, color: string, predicted: boolean) {
   const [x, y] = p;
   ctx.save();
-  ctx.globalAlpha = predicted ? 0.5 : 1;
+  // A predicted plate is still on the belt; prediction only means it is between cameras.
+  // Keep its plate colour visible and use the dashed outer ring below as the status cue.
+  ctx.globalAlpha = 1;
   ctx.shadowColor = "rgba(0,0,0,0.35)";
   ctx.shadowBlur = 6;
   ctx.shadowOffsetY = 2;

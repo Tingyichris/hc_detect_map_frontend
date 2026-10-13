@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted } from "vue";
 import MapCanvas from "@/components/MapCanvas.vue";
 import { api } from "@/api/rest";
+import { TrackGeometry, type Pt } from "@/lib/trackGeometry";
 import { useSessionsStore } from "@/stores/sessions";
 import { useTrackStore } from "@/stores/track";
 
@@ -11,14 +12,22 @@ const sessions = useSessionsStore();
 const classColors = computed<Record<string, string>>(() =>
   Object.fromEntries(sessions.classes.map((c) => [c.name, c.color])),
 );
-const cameras = computed(() =>
-  (track.map?.cameras ?? []).map((c) => ({
-    id: String(c.id),
-    marker_px: (c.marker_px ?? c.counting_point_px) as [number, number] | undefined,
-    role: String(c.role ?? "table"),
-    state: track.cameraStates[String(c.id)]?.state ?? "offline",
-  })),
-);
+const cameras = computed(() => {
+  const map = track.map;
+  const path = map?.track.path_px as Pt[] | undefined;
+  const g = path && path.length > 1
+    ? new TrackGeometry(path, map?.track.closed ?? true)
+    : null;
+  return (map?.cameras ?? []).map((c) => {
+    const raw = (c.marker_px ?? c.counting_point_px) as Pt | undefined;
+    return {
+      id: String(c.id),
+      marker_px: raw && g ? g.snap(raw).pt : raw,
+      role: String(c.role ?? "table"),
+      state: track.cameraStates[String(c.id)]?.state ?? "offline",
+    };
+  });
+});
 const floorplanUrl = computed(() =>
   track.map?.floorplan?.image_id ? api.floorplanFileUrl(track.map.floorplan.image_id) : null,
 );
