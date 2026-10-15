@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted } from "vue";
+import { computed, onMounted, onUnmounted, reactive, ref } from "vue";
 import MapCanvas from "@/components/MapCanvas.vue";
 import { api } from "@/api/rest";
 import { TrackGeometry, type Pt } from "@/lib/trackGeometry";
@@ -8,6 +8,64 @@ import { useTrackStore } from "@/stores/track";
 
 const track = useTrackStore();
 const sessions = useSessionsStore();
+const mapRef = ref<InstanceType<typeof MapCanvas> | null>(null);
+const view = reactive({ scale: 1, ox: 0, oy: 0 });
+const draggingMap = ref(false);
+let dragAt: { x: number; y: number } | null = null;
+
+function canvasPoint(ev: PointerEvent | WheelEvent) {
+  const canvas = mapRef.value?.canvas;
+  if (!canvas) return null;
+  const rect = canvas.getBoundingClientRect();
+  const fit = Math.max(rect.width / canvas.width, rect.height / canvas.height);
+  const renderedWidth = canvas.width * fit;
+  const renderedHeight = canvas.height * fit;
+  const offsetX = (rect.width - renderedWidth) / 2;
+  const offsetY = (rect.height - renderedHeight) / 2;
+  return {
+    x: (ev.clientX - rect.left - offsetX) / fit,
+    y: (ev.clientY - rect.top - offsetY) / fit,
+    pixelsPerClient: 1 / fit,
+  };
+}
+
+function startMapDrag(ev: PointerEvent) {
+  if (ev.button !== 0) return;
+  draggingMap.value = true;
+  dragAt = { x: ev.clientX, y: ev.clientY };
+  (ev.currentTarget as HTMLElement).setPointerCapture(ev.pointerId);
+}
+
+function moveMap(ev: PointerEvent) {
+  if (!dragAt) return;
+  const point = canvasPoint(ev);
+  if (!point) return;
+  view.ox += (ev.clientX - dragAt.x) * point.pixelsPerClient;
+  view.oy += (ev.clientY - dragAt.y) * point.pixelsPerClient;
+  dragAt = { x: ev.clientX, y: ev.clientY };
+}
+
+function stopMapDrag() {
+  draggingMap.value = false;
+  dragAt = null;
+}
+
+function zoomMap(ev: WheelEvent) {
+  const point = canvasPoint(ev);
+  if (!point) return;
+  const worldX = (point.x - view.ox) / view.scale;
+  const worldY = (point.y - view.oy) / view.scale;
+  const nextScale = Math.min(5, Math.max(0.5, view.scale * (ev.deltaY < 0 ? 1.15 : 1 / 1.15)));
+  view.ox = point.x - worldX * nextScale;
+  view.oy = point.y - worldY * nextScale;
+  view.scale = nextScale;
+}
+
+function resetMapView() {
+  view.scale = 1;
+  view.ox = 0;
+  view.oy = 0;
+}
 
 const classColors = computed<Record<string, string>>(() =>
   Object.fromEntries(sessions.classes.map((c) => [c.name, c.color])),
@@ -44,14 +102,28 @@ onUnmounted(() => track.stop());
     <section class="main-column">
       <div class="map-card">
         <div class="card-title"><div><h2>盤子位置</h2><p>位置為鏡頭事件之間的動態估算</p></div></div>
+        <div
+          class="map-stage"
+          :class="{ dragging: draggingMap }"
+          @pointerdown="startMapDrag"
+          @pointermove="moveMap"
+          @pointerup="stopMapDrag"
+          @pointercancel="stopMapDrag"
+          @lostpointercapture="stopMapDrag"
+          @wheel.prevent="zoomMap"
+          @dblclick="resetMapView"
+        >
         <MapCanvas
+          ref="mapRef"
           :image-url="floorplanUrl"
           :path="(track.map?.track.path_px as [number, number][]) ?? []"
           :closed="track.map?.track.closed ?? true"
           :cameras="cameras"
           :plates="track.plates"
           :class-colors="classColors"
+          :view="view"
         />
+        </div>
       </div>
     </section>
 
@@ -89,6 +161,9 @@ aside { order: 1; display: flex; flex-direction: column; gap: 12px; overflow-y: 
 aside::-webkit-scrollbar { width: 10px; } aside::-webkit-scrollbar-track { background: #edf3f1; border-radius: 10px; } aside::-webkit-scrollbar-thumb { background: #8db5aa; border: 2px solid #edf3f1; border-radius: 10px; }
 ul { list-style: none; padding: 0; margin: 0; }.legend li, .tables li, .pickups li { min-height: 38px; display: flex; align-items: center; gap: 9px; border-top: 1px solid #edf1f0; font-size: 13px; }.legend li:first-child, .tables li:first-child, .pickups li:first-child { border-top: 0; }.legend i { width: 11px; height: 11px; border-radius: 50%; background: #a5afac; }.legend span { flex: 1; }.legend strong { font-size: 15px; }.tables li { justify-content: space-between; }.pickups li { justify-content: space-between; color: #66736f; }
 button { background: #eef7f4; color: #176653; border: 0; border-radius: 7px; padding: 5px 9px; cursor: pointer; } button:hover { background: #dff0eb; }.empty { color: #98a29f; font-size: 12px; }
+.map-stage { flex: 1; min-height: 0; overflow: hidden; border-radius: 10px; cursor: grab; touch-action: none; user-select: none; }
+.map-stage.dragging { cursor: grabbing; }
+.map-stage :deep(.map-canvas) { display: block; width: 100%; height: 100%; min-height: 0; object-fit: cover; }
 @media (max-width: 950px) { .dash { height: auto; grid-template-columns: 1fr; overflow: visible; } .main-column { order: 1; overflow: visible; } aside { order: 2; display: grid; grid-template-columns: repeat(3, 1fr); overflow: visible; } .summary { grid-column: 1 / -1; grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 650px) { .summary, aside { grid-template-columns: 1fr; } }
 </style>
