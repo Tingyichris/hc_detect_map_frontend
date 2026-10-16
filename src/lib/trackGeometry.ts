@@ -22,10 +22,10 @@ export class TrackGeometry {
   cum: number[] = [0];
   closed: boolean;
 
-  constructor(path: Pt[], closed: boolean, samplesPerSeg = 24) {
+  constructor(path: Pt[], closed: boolean, samplesPerSeg = 24, linear = false) {
     this.closed = closed;
     const pts = path;
-    if (pts.length < 3) {
+    if (linear || pts.length < 3) {
       this.fine = [...pts];
     } else {
       const n = pts.length;

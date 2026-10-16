@@ -30,9 +30,17 @@ export interface TrackMapDoc {
   version: number;
   store_id: string;
   floorplan: { image_id: string; width_px: number; height_px: number };
-  track: { path_px: [number, number][]; closed: boolean; approx_loop_seconds?: number };
+  track: {
+    path_px: [number, number][];
+    closed: boolean;
+    approx_loop_seconds?: number;
+    belt_speed_mm_s?: number;
+  };
   cameras: Array<Record<string, unknown>>;
-  _editor?: { author_path_px?: [number, number][]; poly_mode?: boolean };
+  _editor?: {
+    author_path_px?: [number, number][];
+    point_scale?: number;
+  };
 }
 export interface MapSummary {
   version: number;

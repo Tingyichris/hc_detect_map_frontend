@@ -6,13 +6,12 @@ import { TrackGeometry, type Pt } from "@/lib/trackGeometry";
 import { buildArcs, coverAt, onlySelfCovered } from "@/lib/coverage";
 import { buildMapDoc } from "@/lib/mapDoc";
 import { blockingMessage, steps as buildSteps, TRACK_HIT_PX } from "@/lib/validate";
-import { expandCorners, simplifyPathForEditing } from "@/lib/trackShape";
+import { simplifyPathForEditing } from "@/lib/trackShape";
 
 // Editor. Three tools:
 //   繪製軌道 – click to append a point, rubber band follows the cursor, click the first
 //             point (or double-click / Enter) to close the loop.
-//   編輯軌道 – drag points to move, click a segment to insert, Delete removes, right-click
-//             menu for set-as-start / reverse.
+//   編輯軌道 – drag points to move, click a segment to insert, Delete removes.
 //   鏡頭     – click to drop a camera (auto id cam-1, cam-2…), drag to move, edit id/role
 //             in the side list.
 // Wheel = zoom at cursor, Space-drag / middle-drag = pan, Ctrl+Z / Ctrl+Y = undo / redo.
@@ -48,11 +47,15 @@ const loadedVersion = ref<number | null>(null);
 const path = ref<Pt[]>([]);
 // Operator-authored anchors. The dense Catmull-Rom-safe path is derived from this
 // for rendering, validation and save, but the editor never exposes those generated points.
-const renderPath = computed(() =>
-  polyMode.value && path.value.length >= 3 ? expandCorners(path.value, closed.value) : path.value,
-);
+const renderPath = computed(() => path.value);
 const canvasPath = computed(() => (tool.value === "draw" ? path.value : renderPath.value));
 const closed = ref(true);
+const floorplanWidth = ref(1920);
+const floorplanHeight = ref(1080);
+const beltSpeedMmS = ref<number | undefined>();
+const pointScale = ref(1);
+let appliedFloorplanWidth = 1920;
+let appliedFloorplanHeight = 1080;
 const cameras = ref<Cam[]>([]);
 const tool = ref<Tool>("draw");
 const guideStep = ref(1);
@@ -77,7 +80,6 @@ const hideIds = ref(false);
 const showDirection = ref(true);
 const coverageOn = ref(false);
 const mapRef = ref<InstanceType<typeof MapCanvas> | null>(null);
-const stageRef = ref<HTMLDivElement | null>(null);
 const classColors = computed<Record<string, string>>(() => ({}));
 
 const selVertex = ref<number | null>(null);
@@ -87,9 +89,6 @@ const hoverCam = ref<string | null>(null);
 const hoverSeg = ref<Pt | null>(null);
 const rubber = ref<Pt | null>(null);
 const snapClose = ref(false);
-// D-15: on by default — a 迴轉壽司 conveyor is straight runs + rounded corners, so clicked
-// points are corners to expand, not spline control points to interpolate.
-const polyMode = ref(true);
 const trackMiss = ref(false); // brief "click landed off the track" hint in the span sub-mode
 let trackMissT: ReturnType<typeof setTimeout> | null = null;
 function flashTrackMiss() {
@@ -105,8 +104,6 @@ let panning: { x: number; y: number } | null = null;
 const undoStack = ref<Snapshot[]>([]);
 const redoStack = ref<Snapshot[]>([]);
 
-const menu = ref<{ x: number; y: number; items: { label: string; act: () => void }[] } | null>(null);
-
 const dupIds = computed(() => {
   const seen = new Set<string>();
   const dup = new Set<string>();
@@ -120,7 +117,7 @@ const dupIds = computed(() => {
 // geometry + view_span arcs, shared by the coverage overlay and the save warnings
 const coverageModel = computed(() => {
   if (renderPath.value.length < 2) return null;
-  const g = new TrackGeometry(renderPath.value, closed.value);
+  const g = new TrackGeometry(renderPath.value, closed.value, 24, true);
   return { g, arcs: buildArcs(g, cameras.value) };
 });
 const coverageStats = computed(() => {
@@ -191,19 +188,17 @@ function redo() {
 function canvasEl(): HTMLCanvasElement | null {
   return (mapRef.value?.canvas as HTMLCanvasElement | undefined) ?? null;
 }
-// The canvas uses object-fit: cover so the map fills the stage. The browser may crop equal
-// amounts from the top/bottom or left/right; getBoundingClientRect() only reports the outer
-// box, so pointer coordinates must include that crop before converting to backing pixels.
+// The map fills the available width while preserving its original aspect ratio. If that makes
+// it taller than the work area, the stage scrolls vertically instead of stretching or cropping.
 function clientToBacking(c: HTMLCanvasElement, clientX: number, clientY: number) {
   const r = c.getBoundingClientRect();
-  const fit = Math.max(r.width / c.width, r.height / c.height);
-  const cropX = (c.width * fit - r.width) / 2;
-  const cropY = (c.height * fit - r.height) / 2;
+  const sx = c.width / r.width;
+  const sy = c.height / r.height;
   return {
-    x: (clientX - r.left + cropX) / fit,
-    y: (clientY - r.top + cropY) / fit,
-    sx: 1 / fit,
-    sy: 1 / fit,
+    x: (clientX - r.left) * sx,
+    y: (clientY - r.top) * sy,
+    sx,
+    sy,
   };
 }
 // client px -> world (image) px, plus k = one screen pixel expressed in world units
@@ -232,6 +227,7 @@ function hitVertex(p: Pt, r: number): number | null {
   });
   return best >= 0 ? best : null;
 }
+
 function hitCamera(p: Pt, r: number): string | null {
   let best: string | null = null;
   let bestD = r;
@@ -268,13 +264,13 @@ function nextCamId(): string {
 // snap a click to the track; null if farther than tolWorld (world px) from the polyline
 function trackSnap(p: Pt, tolWorld: number): { s: number; pt: Pt } | null {
   if (renderPath.value.length < 2) return null;
-  const r = new TrackGeometry(renderPath.value, closed.value).snap(p);
+  const r = new TrackGeometry(renderPath.value, closed.value, 24, true).snap(p);
   return dist(r.pt, p) <= tolWorld ? r : null;
 }
 // nearest on-track point, no tolerance — used while dragging a span endpoint along the track
 function slideOnTrack(p: Pt): Pt | null {
   if (renderPath.value.length < 2) return null;
-  return new TrackGeometry(renderPath.value, closed.value).snap(p).pt;
+  return new TrackGeometry(renderPath.value, closed.value, 24, true).snap(p).pt;
 }
 type CameraAnchorS = {
   cam: Cam;
@@ -284,7 +280,7 @@ type CameraAnchorS = {
 };
 function captureCameraAnchors(): CameraAnchorS[] {
   if (renderPath.value.length < 2) return [];
-  const g = new TrackGeometry(renderPath.value, closed.value);
+  const g = new TrackGeometry(renderPath.value, closed.value, 24, true);
   return cameras.value.map((cam) => ({
     cam,
     span: cam.view_span_px?.map((p) => g.nearestS(p)),
@@ -294,7 +290,7 @@ function captureCameraAnchors(): CameraAnchorS[] {
 }
 function restoreCameraAnchors(anchors: CameraAnchorS[]) {
   if (!anchors.length || renderPath.value.length < 2) return;
-  const g = new TrackGeometry(renderPath.value, closed.value);
+  const g = new TrackGeometry(renderPath.value, closed.value, 24, true);
   for (const a of anchors) {
     if (a.span) a.cam.view_span_px = a.span.map((s) => g.pointAt(s));
     if (a.count !== undefined) a.cam.counting_point_px = g.pointAt(a.count);
@@ -316,7 +312,7 @@ function hitEnd(arr: Pt[] | undefined, p: Pt, r: number): number | null {
 function pointInSpan(cam: Cam, p: Pt): Pt | null {
   const sp = cam.view_span_px;
   if (sp?.length !== 2 || renderPath.value.length < 2) return null;
-  const g = new TrackGeometry(renderPath.value, closed.value);
+  const g = new TrackGeometry(renderPath.value, closed.value, 24, true);
   const s0 = g.nearestS(sp[0]);
   const arcLen = g.forwardGap(s0, g.nearestS(sp[1]));
   let off = g.forwardGap(s0, g.nearestS(p)); // forward distance from upstream edge
@@ -359,8 +355,8 @@ let drag: Drag | null = null;
 let armed = false; // push history on the first move of a select-drag, not on a bare click
 
 function onDown(ev: MouseEvent) {
-  menu.value = null;
-  if (panHeld.value || ev.button === 1) {
+  if (ev.button === 2 || panHeld.value || ev.button === 1) {
+    ev.preventDefault();
     panning = { x: ev.clientX, y: ev.clientY };
     return;
   }
@@ -476,7 +472,8 @@ function onDown(ev: MouseEvent) {
   pushHistory();
   path.value = [...path.value, t.p];
   selVertex.value = path.value.length - 1;
-  drag = { kind: "vertex", i: selVertex.value };
+  // 新增模式只負責放點；移動點必須切換到「調整軌道」。
+  drag = null;
 }
 
 function onMove(ev: MouseEvent) {
@@ -596,62 +593,6 @@ function finishDraw() {
   hoverVertex.value = null;
 }
 
-// Keep this as a mode toggle for old UI muscle memory. It no longer bakes generated
-// points into the editable path; renderPath/buildMapDoc derive them on demand.
-function applyPolyline() {
-  if (path.value.length < 3 || polyMode.value) return;
-  pushHistory();
-  polyMode.value = true;
-  selVertex.value = null;
-}
-
-// --------------------------------------------------------------------- context menu
-function onContext(ev: MouseEvent) {
-  ev.preventDefault();
-  const t = toWorld(ev);
-  const stage = stageRef.value;
-  if (!t || !stage) return;
-  const r = HIT_PX * t.k;
-  const sr = stage.getBoundingClientRect();
-  const at = { x: ev.clientX - sr.left, y: ev.clientY - sr.top };
-  const items: { label: string; act: () => void }[] = [];
-
-  if (tool.value === "camera") {
-    const cid = hitCamera(t.p, r);
-    if (cid) {
-      items.push({ label: `刪除 ${cid}`, act: () => removeCamera(cid) });
-      const cam = cameras.value.find((c) => c.id === cid);
-      if (cam?.view_span_px?.length === 2)
-        items.push({ label: "交換上下游", act: () => swapSpan(cid) });
-    }
-  } else {
-    const vi = hitVertex(t.p, r);
-    if (vi !== null) {
-      items.push({ label: `刪除點 #${vi + 1}`, act: () => removeVertex(vi) });
-      if (vi !== 0) items.push({ label: "設為起點", act: () => setStart(vi) });
-      items.push({ label: "反轉方向", act: () => reversePath() });
-    } else {
-      const seg = hitSegment(t.p, r);
-      if (seg)
-        items.push({
-          label: "在此插入點",
-          act: () => {
-            pushHistory();
-            const next = [...path.value];
-            next.splice(seg.index, 0, seg.at);
-            setPathKeepingCameraAnchors(next);
-            selVertex.value = seg.index;
-          },
-        });
-      else if (path.value.length > 1) items.push({ label: "反轉方向", act: () => reversePath() });
-    }
-  }
-  menu.value = items.length ? { ...at, items } : null;
-}
-function runMenu(item: { label: string; act: () => void }) {
-  item.act();
-  menu.value = null;
-}
 function setStart(i: number) {
   pushHistory();
   path.value = [...path.value.slice(i), ...path.value.slice(0, i)];
@@ -698,7 +639,7 @@ function swapSpan(id: string) {
 const AUTO_HALF_SPAN_S = 0.03;
 function autoSpan(marker: Pt): Partial<Cam> {
   if (renderPath.value.length < 2) return {};
-  const g = new TrackGeometry(renderPath.value, closed.value);
+  const g = new TrackGeometry(renderPath.value, closed.value, 24, true);
   const s = g.nearestS(marker);
   return {
     view_span_px: [g.pointAt(s - AUTO_HALF_SPAN_S), g.pointAt(s + AUTO_HALF_SPAN_S)],
@@ -712,7 +653,7 @@ function autoSpan(marker: Pt): Partial<Cam> {
 // hand-drawn field-of-view endpoints.
 function syncSpansBetweenCameras() {
   if (renderPath.value.length < 2 || cameras.value.length < 2) return;
-  const g = new TrackGeometry(renderPath.value, closed.value);
+  const g = new TrackGeometry(renderPath.value, closed.value, 24, true);
   const ordered = cameras.value
     .map((cam) => ({ cam, s: g.nearestS(cam.marker_px) }))
     .sort((a, b) => a.s - b.s);
@@ -781,12 +722,6 @@ function toggleClosed(ev: Event) {
   closed.value = (ev.target as HTMLInputElement).checked;
   restoreCameraAnchors(anchors);
 }
-function togglePolyMode(ev: Event) {
-  const anchors = captureCameraAnchors();
-  pushHistory();
-  polyMode.value = (ev.target as HTMLInputElement).checked;
-  restoreCameraAnchors(anchors);
-}
 function editVertexCoord(i: number, axis: 0 | 1, ev: Event) {
   const n = Number((ev.target as HTMLInputElement).value);
   if (!Number.isFinite(n)) return;
@@ -826,7 +761,6 @@ function onKey(ev: KeyboardEvent) {
   }
   if (typing) return;
   if (ev.key === "Escape") {
-    menu.value = null;
     selVertex.value = null;
     selCam.value = null;
     if (tool.value === "draw" && path.value.length >= 3) finishDraw();
@@ -845,6 +779,7 @@ function onKeyUp(ev: KeyboardEvent) {
 onMounted(() => {
   window.addEventListener("keydown", onKey);
   window.addEventListener("keyup", onKeyUp);
+  window.addEventListener("resize", resetView);
   loadCurrent();
   leftRailObserver = new ResizeObserver(measureLeftHeader);
   if (guideRef.value) leftRailObserver.observe(guideRef.value);
@@ -854,6 +789,7 @@ onMounted(() => {
 onUnmounted(() => {
   window.removeEventListener("keydown", onKey);
   window.removeEventListener("keyup", onKeyUp);
+  window.removeEventListener("resize", resetView);
   leftRailObserver?.disconnect();
 });
 
@@ -865,6 +801,9 @@ async function onFile(e: Event) {
     imageUrl.value = localUrl;
     try {
       const dims = await imageDimensions(localUrl);
+      floorplanWidth.value = dims.width;
+      floorplanHeight.value = dims.height;
+      resizeFloorplan();
       const fp = await api.uploadFloorplan(f, dims.width, dims.height);
       floorplanId.value = fp.id;
       imageUrl.value = api.floorplanFileUrl(fp.id);
@@ -873,6 +812,30 @@ async function onFile(e: Event) {
       alert(`底圖上傳失敗，請確認 backend 是否正常。\n\n錯誤:${errText(err)}`);
     }
   }
+}
+
+function resizeFloorplan() {
+  const nextWidth = Math.max(1, Math.round(Number(floorplanWidth.value) || appliedFloorplanWidth));
+  const nextHeight = Math.max(1, Math.round(Number(floorplanHeight.value) || appliedFloorplanHeight));
+  floorplanWidth.value = nextWidth;
+  floorplanHeight.value = nextHeight;
+  if (nextWidth === appliedFloorplanWidth && nextHeight === appliedFloorplanHeight) return;
+
+  const sx = nextWidth / appliedFloorplanWidth;
+  const sy = nextHeight / appliedFloorplanHeight;
+  pointScale.value *= Math.sqrt(sx * sy);
+  const scalePoint = (point: Pt): Pt => [point[0] * sx, point[1] * sy];
+  path.value = path.value.map(scalePoint);
+  cameras.value = cameras.value.map((camera) => ({
+    ...camera,
+    marker_px: scalePoint(camera.marker_px),
+    view_span_px: camera.view_span_px?.map(scalePoint),
+    counting_point_px: camera.counting_point_px ? scalePoint(camera.counting_point_px) : undefined,
+    pickup_zone_px: camera.pickup_zone_px?.map(scalePoint),
+  }));
+  appliedFloorplanWidth = nextWidth;
+  appliedFloorplanHeight = nextHeight;
+  resetView();
 }
 
 function imageDimensions(url: string): Promise<{ width: number; height: number }> {
@@ -904,7 +867,15 @@ function applyMap(m: TrackMapDoc) {
     ? m._editor.author_path_px.map((p) => [p[0], p[1]] as Pt)
     : null;
   closed.value = loadedClosed;
-  polyMode.value = m._editor?.poly_mode ?? true;
+  floorplanWidth.value = m.floorplan?.width_px || 1920;
+  floorplanHeight.value = m.floorplan?.height_px || 1080;
+  appliedFloorplanWidth = floorplanWidth.value;
+  appliedFloorplanHeight = floorplanHeight.value;
+  pointScale.value = m._editor?.point_scale ?? 1;
+  beltSpeedMmS.value =
+    typeof m.track.belt_speed_mm_s === "number" && m.track.belt_speed_mm_s > 0
+      ? m.track.belt_speed_mm_s
+      : undefined;
   path.value = editorPath?.length ? editorPath : simplifyPathForEditing(savedPath, loadedClosed);
   floorplanId.value = m.floorplan?.image_id ?? "fp_dev";
   imageUrl.value = api.floorplanFileUrl(floorplanId.value);
@@ -926,7 +897,7 @@ function applyMap(m: TrackMapDoc) {
   });
   if (!editorPath?.length && savedPath.length >= 2 && renderPath.value.length >= 2) {
     const oldG = new TrackGeometry(savedPath, loadedClosed);
-    const newG = new TrackGeometry(renderPath.value, loadedClosed);
+    const newG = new TrackGeometry(renderPath.value, loadedClosed, 24, true);
     for (const cam of cameras.value) {
       if (cam.view_span_px) cam.view_span_px = cam.view_span_px.map((p) => newG.pointAt(oldG.nearestS(p)));
       if (cam.counting_point_px) cam.counting_point_px = newG.pointAt(oldG.nearestS(cam.counting_point_px));
@@ -1042,18 +1013,18 @@ async function save() {
       if (!confirm(`這些 table 鏡頭的取貨區只有自己覆蓋(建議與上/下游相機重疊):${who}。仍要儲存嗎?`)) return;
     }
   }
-  const c = canvasEl();
   const doc = buildMapDoc({
     storeId: "store-001",
     imageId: floorplanId.value,
-    width: c?.width ?? 1920,
-    height: c?.height ?? 1080,
+    width: floorplanWidth.value,
+    height: floorplanHeight.value,
     path: renderPath.value,
     closed: closed.value,
+    speedMmPerSecond: beltSpeedMmS.value,
     cameras: cameras.value,
     editor: {
       authorPath: path.value,
-      polyMode: polyMode.value,
+      pointScale: pointScale.value,
     },
   });
   // WI-9 (D-5): a failed POST used to reject silently — the operator saw nothing and could
@@ -1112,11 +1083,14 @@ function errText(e: unknown): string {
     <div ref="toolbarRef" class="toolbar" :style="{ transform: `translateY(-${leftScrollTop}px)` }" @wheel.prevent="scrollLeftRail">
       <template v-if="guideStep === 1">
         <label class="file-button">選擇店內平面圖<input type="file" accept="image/*" @change="onFile" /></label>
+        <label class="floorplan-size">底圖寬度 <input v-model.number="floorplanWidth" type="number" min="1" step="1" @change="resizeFloorplan" /> px</label>
+        <label class="floorplan-size">底圖高度 <input v-model.number="floorplanHeight" type="number" min="1" step="1" @change="resizeFloorplan" /> px</label>
+        <label class="floorplan-size">輸送帶速度 <input v-model.number="beltSpeedMmS" type="number" min="0.001" step="1" placeholder="請輸入" /> mm/s</label>
         <span class="step-help">先放入平面圖，後續會在圖上描出輸送帶；沒有底圖也可以直接下一步。</span>
       </template>
       <template v-else-if="guideStep === 2">
-        <div class="tools"><button :class="{ on: tool === 'draw' }" @click="tool = 'draw'">繪製軌道</button><button :class="{ on: tool === 'edit' }" @click="tool = 'edit'">調整軌道</button></div>
-        <span class="step-help">依輸送帶方向逐一點選轉角，最後點回起點完成軌道。</span>
+        <div class="tools"><button :class="{ on: tool === 'draw' }" @click="tool = 'draw'">新增路徑點</button><button :class="{ on: tool === 'edit' }" @click="tool = 'edit'">移動／編輯路徑</button></div>
+        <span class="step-help">新增點與移動點是兩個獨立模式；新增完成後切到「移動／編輯路徑」。</span>
       </template>
       <template v-else-if="guideStep === 3"><button class="primary" @click="tool = 'camera'">在地圖上放置鏡頭</button><span class="step-help">沿輸送帶順序點選鏡頭所在位置。</span></template>
       <template v-else-if="guideStep === 4"><span class="step-help">逐台填寫桌號；視野會自動連接到下一台鏡頭。</span></template>
@@ -1138,19 +1112,8 @@ function errText(e: unknown): string {
       </div>
     </div>
 
-    <div
-      v-if="coverageOn && coverageStats.total"
-      class="coverage-bar"
-    >
-      <span><i class="sw green" /> ≥2 鏡頭 {{ pct(coverageStats.green) }}%</span>
-      <span><i class="sw yellow" /> 1 鏡頭 {{ pct(coverageStats.yellow) }}%</span>
-      <span><i class="sw red" /> 無 {{ pct(coverageStats.red) }}%</span>
-      <span class="hint">依各鏡頭 view_span 弧段計算</span>
-    </div>
-
     <div class="work">
       <div
-        ref="stageRef"
         class="stage"
         :class="{ pan: panHeld, draw: tool === 'draw' }"
         @mousedown="onDown"
@@ -1158,7 +1121,7 @@ function errText(e: unknown): string {
         @mouseup="onUp"
         @mouseleave="onLeave"
         @dblclick="onDblClick"
-        @contextmenu="onContext"
+        @contextmenu.prevent
         @wheel.prevent="onWheel"
       >
         <MapCanvas
@@ -1181,30 +1144,24 @@ function errText(e: unknown): string {
           :hover-vertex="hoverVertex"
           :hover-camera-id="hoverCam"
           :hover-seg="hoverSeg"
+          :canvas-width="floorplanWidth"
+          :canvas-height="floorplanHeight"
+          :point-scale="pointScale"
+          :speed-mm-per-second="beltSpeedMmS"
+          linear-path
           :coverage="coverageOn"
           :view="view"
+          show-segment-lengths
         />
-        <!-- The menu sits INSIDE .stage, which listens on mousedown/mouseup/dblclick. Only
-             `click` used to be stopped, so pressing a menu item first ran onDown() on the
-             stage underneath: in 繪製 mode that appended a point (and then 刪除點 removed the
-             wrong index, because the array had just shifted); in 鏡頭 mode it dropped a new
-             camera before deleting the old one. Stop the whole pointer sequence, not just
-             the click. -->
-        <ul
-          v-if="menu"
-          class="ctx"
-          :style="{ left: menu.x + 'px', top: menu.y + 'px' }"
-          @click.stop
-          @mousedown.stop
-          @mouseup.stop
-          @dblclick.stop
-          @contextmenu.stop.prevent
-        >
-          <li v-for="it in menu.items" :key="it.label" @click="runMenu(it)">{{ it.label }}</li>
-        </ul>
       </div>
 
       <aside ref="panelRef" class="panel" :style="{ paddingTop: `${leftHeaderHeight}px` }" @scroll="leftScrollTop = ($event.target as HTMLElement).scrollTop">
+        <div v-if="coverageOn && coverageStats.total" class="coverage-bar">
+          <span><i class="sw green" /> ≥2 鏡頭 {{ pct(coverageStats.green) }}%</span>
+          <span><i class="sw yellow" /> 1 鏡頭 {{ pct(coverageStats.yellow) }}%</span>
+          <span><i class="sw red" /> 無 {{ pct(coverageStats.red) }}%</span>
+          <span class="hint">依各鏡頭 view_span 弧段計算</span>
+        </div>
         <!-- WI-11 (D-7i): the save gate's judgments, shown continuously instead of only as an
              alert at save time. Same source (lib/validate.ts), so it can never say "ready"
              while 儲存 refuses. -->
@@ -1302,19 +1259,12 @@ function errText(e: unknown): string {
 
         <template v-else-if="guideStep === 2">
           <h4>軌道點 · 共 {{ path.length }}<span v-if="!closed"> · 開放</span></h4>
-          <!-- D-15 follow-up: explain the point explosion instead of letting it look broken -->
-          <p v-if="path.length > 24" class="why">
-            點數較多是<b>折線化</b>的結果:轉角被修成圓角、直線段自動補點,曲線才不會鼓出去。
-            畫布上只有<b>起點</b>與<b>選取/滑過</b>的點會顯示成大圓,其餘是小點,仍可拖曳。
-          </p>
           <p v-if="tool === 'draw'" class="hint">
-            <template v-if="polyMode">只要點<b>轉角</b>就好(輸送帶的每個彎)。點<b>「1 起」</b>那個點 /
-            雙擊 / Enter 收尾,系統會自動把轉角修成圓角、直線補點。</template>
-            <template v-else>點畫布新增,線會依順序連。點<b>「1 起」</b>那個點 / 雙擊 / Enter 收尾封閉。</template>
-            <br />右鍵點在某個點上可<b>刪除該點</b>;選取後按 Delete 也可以。
+            點畫布新增路徑點，預設以<b>直線</b>連接。點<b>「1 起」</b>、雙擊或 Enter 完成封閉路徑。
+            <br />右鍵拖曳可移動地圖；選取點後按 Delete 可刪除。
           </p>
           <p v-else class="hint">
-            拖曳點移動 · 點線段插入 · 右鍵:刪除 / 設為起點 / 反轉方向 · Delete 刪除
+            左鍵編輯點與線段 · 右鍵拖曳地圖 · 滾輪縮放 · Delete 刪除選取點
           </p>
           <ol class="list">
             <li
@@ -1335,6 +1285,13 @@ function errText(e: unknown): string {
             </li>
             <li v-if="!path.length" class="empty">還沒有點</li>
           </ol>
+          <div v-if="selVertex !== null" class="point-editor">
+            <div class="point-actions">
+              <button v-if="selVertex !== 0" @click="setStart(selVertex)">設為起點</button>
+              <button @click="reversePath">反轉方向</button>
+              <button class="danger" @click="removeVertex(selVertex)">刪除此點</button>
+            </div>
+          </div>
         </template>
 
         <template v-else>
@@ -1365,7 +1322,11 @@ function errText(e: unknown): string {
 }
 .step-help { flex: 1; color: #667671; }.toolbar-end { margin-left: auto; display: flex; align-items: center; gap: 7px; }.primary, .file-button { background: #237e68 !important; color: #fff !important; border-color: #237e68 !important; }.primary:disabled { opacity: .4; }.file-button { padding: 7px 12px; border-radius: 7px; cursor: pointer; }.file-button input { display: none; }
 .advanced { position: relative; }.advanced summary { cursor: pointer; color: #66736f; padding: 6px; }.advanced-menu { position: absolute; z-index: 30; right: 0; top: 34px; width: 270px; display: flex; flex-wrap: wrap; gap: 7px; padding: 12px; background: white; border: 1px solid #d8e2df; border-radius: 10px; box-shadow: 0 10px 28px rgba(35,63,56,.18); }.advanced-menu label { width: 100%; }.camera-name { flex: 1; color: #405650; }
+.floorplan-size { display: flex; align-items: center; gap: 6px; color: #52645f; font-size: 12px; }.floorplan-size input { width: 92px; padding: 5px 7px; border: 1px solid #cfdad7; border-radius: 6px; }
 .property-fields { display: grid; gap: 11px; margin-top: 10px; }.property-fields label { display: grid; gap: 5px; color: #667671; font-size: 12px; }.property-fields select, .property-fields input { width: 100%; min-height: 34px; background: #fff; color: #24312e; border: 1px solid #cfdad7; border-radius: 7px; padding: 5px 8px; }
+.point-editor { margin-top: 12px; padding: 10px; background: #eef6f3; border: 1px solid #d4e5df; border-radius: 8px; }
+.point-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.point-actions .danger { color: #a33d47; border-color: #e7c6ca; background: #fff5f6; }
 @media (max-width: 900px) { .guide-steps { grid-template-columns: 1fr; }.guide-steps button { min-height: 38px; }.toolbar-end { width: 100%; margin-left: 0; }.work { flex-direction: column; }.panel { order: 0 !important; width: 100% !important; } }
 .tools {
   display: flex;
@@ -1425,27 +1386,6 @@ kbd {
 }
 .stage.draw { cursor: crosshair; }
 .stage.pan { cursor: grab; }
-.ctx {
-  position: absolute;
-  z-index: 20;
-  list-style: none;
-  margin: 0;
-  padding: 4px;
-  min-width: 120px;
-  background: #ffffff;
-  border: 1px solid #d8e2df;
-  border-radius: 6px;
-  box-shadow: 0 8px 24px rgba(35, 63, 56, .16);
-  font-size: 13px;
-}
-.ctx li {
-  padding: 5px 10px;
-  border-radius: 4px;
-  cursor: pointer;
-}
-.ctx li:hover {
-  background: #eef6f3;
-}
 .panel {
   order: -1;
   width: 260px;
@@ -1694,15 +1634,20 @@ button.x:hover { color: #e06c75; }
     height: 100%;
     min-height: 0;
     display: flex;
+    align-items: flex-start;
+    justify-content: stretch;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
   }
   .stage :deep(.map-canvas) {
-    flex: 1;
+    flex: none;
     width: 100%;
-    height: 100%;
+    height: auto;
+    max-width: none;
     max-height: none;
-    object-fit: cover;
+    object-fit: contain;
   }
-  .coverage-bar { grid-column: 2; grid-row: 1; z-index: 5; align-self: start; margin: 8px; }
 }
 .move-hint { margin: 0 0 8px; padding: 8px 9px; color: #176653; background: #e9f5f1; border-radius: 7px; font-size: 12px; font-weight: 600; }
 </style>

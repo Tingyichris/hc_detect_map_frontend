@@ -20,18 +20,38 @@ export type BuildMapDocInput = {
   height: number;
   path: Pt[];
   closed: boolean;
+  speedMmPerSecond?: number;
   cameras: DocCam[];
   editor?: {
     authorPath?: Pt[];
-    polyMode?: boolean;
+    pointScale?: number;
   };
 };
 
 export function buildMapDoc(input: BuildMapDocInput) {
+  const segmentCount = input.closed ? input.path.length : Math.max(0, input.path.length - 1);
+  let trackLengthMm = 0;
+  for (let i = 0; i < segmentCount; i++) {
+    const a = input.path[i];
+    const b = input.path[(i + 1) % input.path.length];
+    trackLengthMm += Math.hypot(b[0] - a[0], b[1] - a[1]);
+  }
+  const speed = input.speedMmPerSecond && input.speedMmPerSecond > 0
+    ? input.speedMmPerSecond
+    : undefined;
   const out: Record<string, unknown> = {
     store_id: input.storeId,
     floorplan: { image_id: input.imageId, width_px: input.width, height_px: input.height },
-    track: { path_px: input.path, closed: input.closed },
+    track: {
+      path_px: input.path,
+      closed: input.closed,
+      ...(speed
+        ? {
+            belt_speed_mm_s: speed,
+            approx_loop_seconds: trackLengthMm / speed,
+          }
+        : {}),
+    },
     cameras: input.cameras.map((cam) => {
       const out: Record<string, unknown> = {
         id: cam.id,
@@ -48,7 +68,7 @@ export function buildMapDoc(input: BuildMapDocInput) {
   if (input.editor?.authorPath?.length) {
     out._editor = {
       author_path_px: input.editor.authorPath,
-      poly_mode: input.editor.polyMode ?? true,
+      point_scale: input.editor.pointScale ?? 1,
     };
   }
   return out;

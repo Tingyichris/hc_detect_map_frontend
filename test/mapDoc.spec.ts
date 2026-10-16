@@ -23,6 +23,20 @@ const base = {
 };
 
 describe("buildMapDoc", () => {
+  it("stores belt speed and derives the loop travel-time seed", () => {
+    const d = buildMapDoc({
+      ...base,
+      path: [[0, 0], [300, 0], [300, 400]],
+      closed: false,
+      speedMmPerSecond: 100,
+      cameras: [],
+    });
+    expect(d.track).toMatchObject({
+      belt_speed_mm_s: 100,
+      approx_loop_seconds: 7,
+    });
+  });
+
   it("emits the schema top-level shape", () => {
     const d = buildMapDoc({ ...base, cameras: [] });
     expect(d.store_id).toBe("store-001");

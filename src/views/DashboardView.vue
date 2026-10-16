@@ -17,7 +17,7 @@ function canvasPoint(ev: PointerEvent | WheelEvent) {
   const canvas = mapRef.value?.canvas;
   if (!canvas) return null;
   const rect = canvas.getBoundingClientRect();
-  const fit = Math.max(rect.width / canvas.width, rect.height / canvas.height);
+  const fit = Math.min(rect.width / canvas.width, rect.height / canvas.height);
   const renderedWidth = canvas.width * fit;
   const renderedHeight = canvas.height * fit;
   const offsetX = (rect.width - renderedWidth) / 2;
@@ -74,7 +74,7 @@ const cameras = computed(() => {
   const map = track.map;
   const path = map?.track.path_px as Pt[] | undefined;
   const g = path && path.length > 1
-    ? new TrackGeometry(path, map?.track.closed ?? true)
+    ? new TrackGeometry(path, map?.track.closed ?? true, 24, true)
     : null;
   return (map?.cameras ?? []).map((c) => {
     const raw = (c.marker_px ?? c.counting_point_px) as Pt | undefined;
@@ -93,8 +93,12 @@ const floorplanUrl = computed(() =>
 onMounted(async () => {
   await Promise.all([track.loadMap(), sessions.refresh()]);
   track.start();
+  window.addEventListener("resize", resetMapView);
 });
-onUnmounted(() => track.stop());
+onUnmounted(() => {
+  track.stop();
+  window.removeEventListener("resize", resetMapView);
+});
 </script>
 
 <template>
@@ -122,6 +126,12 @@ onUnmounted(() => track.stop());
           :plates="track.plates"
           :class-colors="classColors"
           :view="view"
+          :canvas-width="track.map?.floorplan.width_px"
+          :canvas-height="track.map?.floorplan.height_px"
+          :point-scale="track.map?._editor?.point_scale ?? 1"
+          :speed-mm-per-second="track.map?.track.belt_speed_mm_s"
+          linear-path
+          show-segment-lengths
         />
         </div>
       </div>
@@ -150,20 +160,20 @@ onUnmounted(() => track.stop());
 </template>
 
 <style scoped>
-.dash { height: 100%; max-width: 1500px; margin: 0 auto; display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 20px; overflow: hidden; }
+.dash { height: 100%; width: 100%; display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 20px; overflow: hidden; }
 .main-column { min-width: 0; min-height: 0; order: 2; overflow: hidden; }
 .summary { display: grid; gap: 10px; }
 .metric, .map-card, .side-card { background: #fff; border: 1px solid #e0e8e5; border-radius: 14px; box-shadow: 0 5px 18px rgba(32, 63, 55, .045); }
 .metric { padding: 16px 18px; display: flex; flex-direction: column; gap: 4px; }
 .metric small { color: #74817d; }.metric strong { font-size: 23px; color: #29443d; }.metric.primary strong { color: #13705c; }.metric em { font-size: 13px; font-style: normal; font-weight: 500; }.metric .warn { color: #b17b15; }
-.map-card { height: 100%; min-height: 0; padding: 18px; display: flex; flex-direction: column; }.map-card :deep(.map-canvas) { flex: 1; width: 100%; height: 100%; min-height: 0; object-fit: cover; }.card-title { flex: none; display: flex; justify-content: space-between; margin-bottom: 14px; }.card-title h2 { margin: 0; font-size: 17px; }.card-title p { margin: 4px 0 0; color: #7c8985; font-size: 12px; }
+.map-card { height: 100%; min-height: 0; padding: 0; display: flex; flex-direction: column; overflow: hidden; }.map-card :deep(.map-canvas) { flex: none; width: 100%; height: auto; min-height: 0; border-width: 1px 0 0; border-radius: 0; object-fit: contain; }.card-title { flex: none; display: flex; justify-content: space-between; padding: 18px; }.card-title h2 { margin: 0; font-size: 17px; }.card-title p { margin: 4px 0 0; color: #7c8985; font-size: 12px; }
 aside { order: 1; display: flex; flex-direction: column; gap: 12px; overflow-y: scroll; padding-right: 8px; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: #8db5aa #edf3f1; }.side-card { padding: 16px; }.side-card h3 { margin: 0 0 12px; font-size: 14px; color: #39534c; }
 aside::-webkit-scrollbar { width: 10px; } aside::-webkit-scrollbar-track { background: #edf3f1; border-radius: 10px; } aside::-webkit-scrollbar-thumb { background: #8db5aa; border: 2px solid #edf3f1; border-radius: 10px; }
 ul { list-style: none; padding: 0; margin: 0; }.legend li, .tables li, .pickups li { min-height: 38px; display: flex; align-items: center; gap: 9px; border-top: 1px solid #edf1f0; font-size: 13px; }.legend li:first-child, .tables li:first-child, .pickups li:first-child { border-top: 0; }.legend i { width: 11px; height: 11px; border-radius: 50%; background: #a5afac; }.legend span { flex: 1; }.legend strong { font-size: 15px; }.tables li { justify-content: space-between; }.pickups li { justify-content: space-between; color: #66736f; }
 button { background: #eef7f4; color: #176653; border: 0; border-radius: 7px; padding: 5px 9px; cursor: pointer; } button:hover { background: #dff0eb; }.empty { color: #98a29f; font-size: 12px; }
-.map-stage { flex: 1; min-height: 0; overflow: hidden; border-radius: 10px; cursor: grab; touch-action: none; user-select: none; }
+.map-stage { flex: 1; min-height: 0; width: 100%; overflow-x: hidden; overflow-y: auto; scrollbar-gutter: stable; cursor: grab; touch-action: none; user-select: none; }
 .map-stage.dragging { cursor: grabbing; }
-.map-stage :deep(.map-canvas) { display: block; width: 100%; height: 100%; min-height: 0; object-fit: cover; }
+.map-stage :deep(.map-canvas) { display: block; width: 100%; height: auto; min-height: 0; max-height: none; object-fit: contain; }
 @media (max-width: 950px) { .dash { height: auto; grid-template-columns: 1fr; overflow: visible; } .main-column { order: 1; overflow: visible; } aside { order: 2; display: grid; grid-template-columns: repeat(3, 1fr); overflow: visible; } .summary { grid-column: 1 / -1; grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 650px) { .summary, aside { grid-template-columns: 1fr; } }
 </style>
