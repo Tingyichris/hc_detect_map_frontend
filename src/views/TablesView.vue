@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { api, type TableSessionDetail } from "@/api/rest";
-import { connectLiveFeed, type ServerMsg } from "@/api/ws";
+import { connectLiveFeed, type LiveConnection, type ServerMsg } from "@/api/ws";
 
 type PlateClass = { name: string; price: number; color: string };
 type TableCard = Omit<TableSessionDetail, "id"> & { id: number | string };
@@ -11,7 +11,7 @@ const classes = ref<PlateClass[]>([]);
 const loading = ref(true);
 const error = ref("");
 let refreshTimer: ReturnType<typeof setInterval> | null = null;
-let disconnectLive: (() => void) | null = null;
+let liveConnection: LiveConnection | null = null;
 const LIVE_SINCE_KEY = "hcdmap_tables_live_since";
 const liveSince = (() => {
   const saved = Number(sessionStorage.getItem(LIVE_SINCE_KEY));
@@ -90,14 +90,14 @@ async function refresh() {
 
 onMounted(() => {
   refresh();
-  disconnectLive = connectLiveFeed((message: ServerMsg) => {
+  liveConnection = connectLiveFeed((message: ServerMsg) => {
     if (message.type === "pickup") refresh();
   });
   refreshTimer = setInterval(refresh, 30000);
 });
 onUnmounted(() => {
   if (refreshTimer) clearInterval(refreshTimer);
-  disconnectLive?.();
+  liveConnection?.disconnect();
 });
 </script>
 

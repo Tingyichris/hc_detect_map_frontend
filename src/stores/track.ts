@@ -1,6 +1,6 @@
 import { defineStore } from "pinia";
 import { api, type TrackMapDoc } from "@/api/rest";
-import { connectLiveFeed, type ServerMsg } from "@/api/ws";
+import { connectLiveFeed, type LiveConnection, type ServerMsg } from "@/api/ws";
 
 interface LivePlate {
   gid: string;
@@ -22,19 +22,28 @@ export const useTrackStore = defineStore("track", {
     loopSecondsEst: 0,
     beltMoving: true,
     recentPickups: [] as Array<{ table_id: string; class: string; ts: number; confidence: number }>,
-    _disconnect: null as null | (() => void),
+    _connection: null as LiveConnection | null,
   }),
   actions: {
     async loadMap() {
       this.map = await api.currentMap();
     },
     start() {
-      if (this._disconnect) return;
-      this._disconnect = connectLiveFeed((m: ServerMsg) => this._onMsg(m));
+      if (this._connection) return;
+      this._connection = connectLiveFeed((m: ServerMsg) => this._onMsg(m));
     },
     stop() {
-      this._disconnect?.();
-      this._disconnect = null;
+      this._connection?.disconnect();
+      this._connection = null;
+    },
+    resetLiveState() {
+      const sent = this._connection?.send({ action: "reset_live_state" }) ?? false;
+      if (sent) {
+        this.plates = [];
+        this.countByClass = {};
+        this.countTotal = 0;
+      }
+      return sent;
     },
     _onMsg(m: ServerMsg) {
       if (m.type === "plates") {

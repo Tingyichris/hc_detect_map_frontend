@@ -30,9 +30,14 @@ export interface BeltMsg {
 }
 export type ServerMsg = PlateMsg | CameraStatusMsg | PickupMsg | BeltMsg;
 
+export interface LiveConnection {
+  disconnect: () => void;
+  send: (message: Record<string, unknown>) => boolean;
+}
+
 const WS_URL = import.meta.env.VITE_WS_URL ?? "/ws";
 
-export function connectLiveFeed(onMsg: (m: ServerMsg) => void): () => void {
+export function connectLiveFeed(onMsg: (m: ServerMsg) => void): LiveConnection {
   let ws: WebSocket | null = null;
   let stopped = false;
   let retry = 1000;
@@ -59,8 +64,15 @@ export function connectLiveFeed(onMsg: (m: ServerMsg) => void): () => void {
   };
   open();
 
-  return () => {
-    stopped = true;
-    ws?.close();
+  return {
+    disconnect: () => {
+      stopped = true;
+      ws?.close();
+    },
+    send: (message) => {
+      if (!ws || ws.readyState !== WebSocket.OPEN) return false;
+      ws.send(JSON.stringify(message));
+      return true;
+    },
   };
 }

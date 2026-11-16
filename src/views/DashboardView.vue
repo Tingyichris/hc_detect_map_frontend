@@ -17,9 +17,11 @@ function canvasPoint(ev: PointerEvent | WheelEvent) {
   const canvas = mapRef.value?.canvas;
   if (!canvas) return null;
   const rect = canvas.getBoundingClientRect();
-  const fit = Math.min(rect.width / canvas.width, rect.height / canvas.height);
-  const renderedWidth = canvas.width * fit;
-  const renderedHeight = canvas.height * fit;
+  const worldWidth = track.map?.floorplan.width_px ?? canvas.width;
+  const worldHeight = track.map?.floorplan.height_px ?? canvas.height;
+  const fit = Math.min(rect.width / worldWidth, rect.height / worldHeight);
+  const renderedWidth = worldWidth * fit;
+  const renderedHeight = worldHeight * fit;
   const offsetX = (rect.width - renderedWidth) / 2;
   const offsetY = (rect.height - renderedHeight) / 2;
   return {
@@ -67,6 +69,10 @@ function resetMapView() {
   view.oy = 0;
 }
 
+function clearLiveState() {
+  track.resetLiveState();
+}
+
 const classColors = computed<Record<string, string>>(() =>
   Object.fromEntries(sessions.classes.map((c) => [c.name, c.color])),
 );
@@ -105,7 +111,7 @@ onUnmounted(() => {
   <div class="dash">
     <section class="main-column">
       <div class="map-card">
-        <div class="card-title"><div><h2>盤子位置</h2><p>位置為鏡頭事件之間的動態估算</p></div></div>
+        <div class="card-title"><div><h2>盤子位置</h2><p>位置為鏡頭事件之間的動態估算</p></div><button class="clear-live" @click="clearLiveState">一鍵清空</button></div>
         <div
           class="map-stage"
           :class="{ dragging: draggingMap }"
@@ -128,6 +134,7 @@ onUnmounted(() => {
           :view="view"
           :canvas-width="track.map?.floorplan.width_px"
           :canvas-height="track.map?.floorplan.height_px"
+          :max-render-pixels="2_000_000"
           :point-scale="track.map?._editor?.point_scale ?? 1"
           :speed-mm-per-second="track.map?.track.belt_speed_mm_s"
           linear-path
@@ -171,6 +178,8 @@ aside { order: 1; display: flex; flex-direction: column; gap: 12px; overflow-y: 
 aside::-webkit-scrollbar { width: 10px; } aside::-webkit-scrollbar-track { background: #edf3f1; border-radius: 10px; } aside::-webkit-scrollbar-thumb { background: #8db5aa; border: 2px solid #edf3f1; border-radius: 10px; }
 ul { list-style: none; padding: 0; margin: 0; }.legend li, .tables li, .pickups li { min-height: 38px; display: flex; align-items: center; gap: 9px; border-top: 1px solid #edf1f0; font-size: 13px; }.legend li:first-child, .tables li:first-child, .pickups li:first-child { border-top: 0; }.legend i { width: 11px; height: 11px; border-radius: 50%; background: #a5afac; }.legend span { flex: 1; }.legend strong { font-size: 15px; }.tables li { justify-content: space-between; }.pickups li { justify-content: space-between; color: #66736f; }
 button { background: #eef7f4; color: #176653; border: 0; border-radius: 7px; padding: 5px 9px; cursor: pointer; } button:hover { background: #dff0eb; }.empty { color: #98a29f; font-size: 12px; }
+.clear-live { align-self: center; padding: 8px 13px; background: #fff1f0; color: #b4473f; border: 1px solid #efc5c1; }
+.clear-live:hover { background: #ffe4e1; }
 .map-stage { flex: 1; min-height: 0; width: 100%; overflow-x: hidden; overflow-y: auto; scrollbar-gutter: stable; cursor: grab; touch-action: none; user-select: none; }
 .map-stage.dragging { cursor: grabbing; }
 .map-stage :deep(.map-canvas) { display: block; width: 100%; height: auto; min-height: 0; max-height: none; object-fit: contain; }

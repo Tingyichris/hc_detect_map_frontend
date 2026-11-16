@@ -39,6 +39,9 @@ const props = defineProps<{
   speedMmPerSecond?: number | null;
   canvasWidth?: number;
   canvasHeight?: number;
+  // Dashboard-only backing-store cap. World coordinates keep their original
+  // precision while the browser draws a much smaller raster.
+  maxRenderPixels?: number;
   pointScale?: number;
   linearPath?: boolean;
   // pan/zoom: world (image px) -> canvas px is  p * scale + (ox, oy)
@@ -57,7 +60,47 @@ const animatedPositions = new Map<
   string,
   { start: number; current: number; target: number; started: number }
 >();
+const staticLayer = document.createElement("canvas");
+let staticLayerDirty = true;
 let animationFrame = 0;
+let lastAnimationDraw = 0;
+
+function worldSize() {
+  return {
+    width: Math.max(1, props.canvasWidth ?? img.value?.naturalWidth ?? 1280),
+    height: Math.max(1, props.canvasHeight ?? img.value?.naturalHeight ?? 720),
+  };
+}
+
+function renderSize() {
+  const world = worldSize();
+  const cap = props.maxRenderPixels;
+  if (!cap || world.width * world.height <= cap) return world;
+  const scale = Math.sqrt(cap / (world.width * world.height));
+  return {
+    width: Math.max(1, Math.round(world.width * scale)),
+    height: Math.max(1, Math.round(world.height * scale)),
+  };
+}
+
+function resizeCanvas() {
+  const c = canvas.value;
+  if (!c) return;
+  const size = renderSize();
+  if (c.width === size.width && c.height === size.height) return;
+  c.width = size.width;
+  c.height = size.height;
+  staticLayerDirty = true;
+}
+
+function setWorldTransform(ctx: CanvasRenderingContext2D) {
+  const world = worldSize();
+  const c = canvas.value!;
+  const v = props.view ?? { scale: 1, ox: 0, oy: 0 };
+  const sx = c.width / world.width;
+  const sy = c.height / world.height;
+  ctx.setTransform(sx * v.scale, 0, 0, sy * v.scale, sx * v.ox, sy * v.oy);
+}
 
 function ring(ctx: CanvasRenderingContext2D, p: Pt, r: number, color: string, w = 2) {
   const scale = props.pointScale ?? 1;
@@ -83,7 +126,14 @@ function arrowHead(ctx: CanvasRenderingContext2D, x: number, y: number, ang: num
   ctx.restore();
 }
 
-function drawSushiPlate(ctx: CanvasRenderingContext2D, p: Pt, color: string, predicted: boolean) {
+function drawSushiPlate(
+  ctx: CanvasRenderingContext2D,
+  p: Pt,
+  gid: string,
+  color: string,
+  predicted: boolean,
+  suspected = false,
+) {
   const [x, y] = p;
   const scale = props.pointScale ?? 1;
   ctx.save();
@@ -131,6 +181,31 @@ function drawSushiPlate(ctx: CanvasRenderingContext2D, p: Pt, color: string, pre
     ctx.lineWidth = 1.5 * scale;
     ctx.stroke();
   }
+  if (suspected) {
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.arc(x, y, 14, 0, Math.PI * 2);
+    ctx.strokeStyle = "#e06c75";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
+
+  // Keep the Fusion global ID readable at the map's configured point scale.
+  // Draw a compact dark backing so the label stays legible over the floor plan.
+  ctx.setLineDash([]);
+  ctx.shadowColor = "transparent";
+  ctx.font = "600 9px system-ui, sans-serif";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  const labelX = x + 13;
+  const labelY = y - 11;
+  const labelWidth = ctx.measureText(gid).width;
+  ctx.fillStyle = "rgba(20, 30, 28, 0.78)";
+  ctx.beginPath();
+  ctx.roundRect(labelX - 3, labelY - 6, labelWidth + 6, 12, 3);
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText(gid, labelX, labelY);
   ctx.restore();
 }
 
@@ -139,20 +214,35 @@ function draw() {
   if (!c) return;
   const ctx = c.getContext("2d");
   if (!ctx) return;
-  const v = props.view ?? { scale: 1, ox: 0, oy: 0 };
   const pointScale = props.pointScale ?? 1;
   const g = geom.value;
+  const controls = editPath.value;
+  const useStaticLayer = !props.showVertices && !props.drawing && !props.coverage;
+
+  if (
+    useStaticLayer
+    && !staticLayerDirty
+    && staticLayer.width === c.width
+    && staticLayer.height === c.height
+  ) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, c.width, c.height);
+    ctx.drawImage(staticLayer, 0, 0);
+    setWorldTransform(ctx);
+  } else {
 
   // background is painted in identity space so panned-out areas stay filled
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = "#f8faf9";
   ctx.fillRect(0, 0, c.width, c.height);
-  ctx.setTransform(v.scale, 0, 0, v.scale, v.ox, v.oy);
+  setWorldTransform(ctx);
 
-  if (img.value) ctx.drawImage(img.value, 0, 0, c.width, c.height);
+  if (img.value) {
+    const world = worldSize();
+    ctx.drawImage(img.value, 0, 0, world.width, world.height);
+  }
 
   // control polygon: straight guides between consecutive points, so click order is always legible
-  const controls = editPath.value;
   if (props.showVertices && controls.length > 1) {
     ctx.save();
     ctx.setLineDash([6 * pointScale, 6 * pointScale]);
@@ -403,15 +493,44 @@ function draw() {
     }
   }
 
+    if (useStaticLayer) {
+      staticLayer.width = c.width;
+      staticLayer.height = c.height;
+      const staticContext = staticLayer.getContext("2d");
+      staticContext?.drawImage(c, 0, 0);
+      staticLayerDirty = false;
+    }
+  }
+
   // plates (dashboard live feed)
-  for (const pl of props.plates) {
-    const [x, y] = g.pointAt(animatedPositions.get(pl.gid)?.current ?? pl.s);
+  const rendered = props.plates.map((pl) => ({
+    plate: pl,
+    point: g.pointAt(animatedPositions.get(pl.gid)?.current ?? pl.s) as Pt,
+  }));
+  const groups: Array<typeof rendered> = [];
+  for (const item of rendered) {
+    const group = groups.find((candidate) => {
+      const [x, y] = candidate[0].point;
+      return Math.hypot(item.point[0] - x, item.point[1] - y) < 18;
+    });
+    if (group) group.push(item);
+    else groups.push([item]);
+  }
+  for (const group of groups) {
+    group.forEach(({ plate: pl, point }, index) => {
+      const angle = group.length > 1 ? (Math.PI * 2 * index) / group.length : 0;
+      const radius = group.length > 1 ? Math.min(18, 7 + group.length * 1.5) : 0;
+      const x = point[0] + Math.cos(angle) * radius;
+      const y = point[1] + Math.sin(angle) * radius;
     drawSushiPlate(
       ctx,
       [x, y],
+      pl.gid,
       pl.color ?? props.classColors[pl.class] ?? "#8892a6",
       pl.status === "predicted",
+      pl.status === "suspected",
     );
+    });
   }
 
   // hover affordance for the segment-insert point
@@ -488,8 +607,15 @@ onMounted(() => {
   );
 
   const animate = (now: number) => {
+    const c = canvas.value;
+    const frameInterval = c && c.width * c.height > 2_000_000 ? 50 : 33;
+    if (now - lastAnimationDraw < frameInterval) {
+      animationFrame = requestAnimationFrame(animate);
+      return;
+    }
+    lastAnimationDraw = now;
     for (const position of animatedPositions.values()) {
-      const t = Math.min(1, Math.max(0, (now - position.started) / 550));
+      const t = Math.min(1, Math.max(0, (now - position.started) / 140));
       const eased = t * (2 - t);
       const gap = (position.target - position.start + 1) % 1;
       position.current = (position.start + gap * eased) % 1;
@@ -502,6 +628,7 @@ onMounted(() => {
   watch(
     () => props.imageUrl,
     (url) => {
+      staticLayerDirty = true;
       if (!url) {
         img.value = null;
         draw();
@@ -510,10 +637,8 @@ onMounted(() => {
       const el = new Image();
       el.onload = () => {
         img.value = el;
-        if (canvas.value) {
-          canvas.value.width = props.canvasWidth ?? el.naturalWidth;
-          canvas.value.height = props.canvasHeight ?? el.naturalHeight;
-        }
+        resizeCanvas();
+        staticLayerDirty = true;
         draw();
       };
       el.src = url;
@@ -524,7 +649,6 @@ onMounted(() => {
     () => [
       props.path,
       props.controlPath,
-      props.plates,
       props.classColors,
       props.cameras,
       props.showVertices,
@@ -543,19 +667,23 @@ onMounted(() => {
       props.speedMmPerSecond,
       props.canvasWidth,
       props.canvasHeight,
+      props.maxRenderPixels,
       props.pointScale,
       props.linearPath,
       props.view,
     ],
-    draw,
+    () => {
+      staticLayerDirty = true;
+      draw();
+    },
     { deep: true },
   );
   watch(
-    () => [props.canvasWidth, props.canvasHeight],
-    ([width, height]) => {
-      if (!canvas.value || !width || !height) return;
-      canvas.value.width = width;
-      canvas.value.height = height;
+    () => [props.canvasWidth, props.canvasHeight, props.maxRenderPixels],
+    () => {
+      if (!canvas.value) return;
+      resizeCanvas();
+      staticLayerDirty = true;
       draw();
     },
   );
