@@ -6,6 +6,7 @@ import type { Pt } from "./trackGeometry";
 
 export type DocCam = {
   id: string;
+  source_id?: string;
   role: string;
   table_id?: string;
   view_span_px?: Pt[];
@@ -55,6 +56,7 @@ export function buildMapDoc(input: BuildMapDocInput) {
     cameras: input.cameras.map((cam) => {
       const out: Record<string, unknown> = {
         id: cam.id,
+        source_id: cam.source_id?.trim() || cam.id,
         role: cam.role,
         view_span_px: cam.view_span_px,
         // default = upstream span edge (D-4)

@@ -61,6 +61,7 @@ describe("buildMapDoc", () => {
     const c = d.cameras[0];
     expect(c).toStrictEqual({
       id: "cam_kitchen",
+      source_id: "cam_kitchen",
       role: "source",
       view_span_px: [[120, 400], [230, 470]],
       counting_point_px: [150, 430],
@@ -137,7 +138,7 @@ describe("WI-12 editor-local flags never reach the saved document", () => {
   it("the emitted camera carries only schema keys", () => {
     const d = buildMapDoc({ ...base, cameras: [cam] });
     expect(Object.keys(d.cameras[0]).sort()).toEqual(
-      ["counting_point_px", "id", "role", "table_id", "view_span_px"].sort(),
+      ["counting_point_px", "id", "role", "source_id", "table_id", "view_span_px"].sort(),
     );
   });
 });

@@ -19,8 +19,19 @@ async function upload<T>(path: string, body: FormData): Promise<T> {
   return (await res.json()) as T;
 }
 
+async function blob(path: string): Promise<Blob> {
+  const res = await fetch(BASE + path, { headers: { Authorization: "Bearer dev" } });
+  if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
+  return res.blob();
+}
+
 export interface CameraInfo {
   id: string;
+  source_id: string;
+  pi_id: string | null;
+  camera_id: string;
+  snapshot_url: string | null;
+  has_aoi: boolean;
   role: string;
   table_id: string | null;
   state: string;
@@ -89,6 +100,11 @@ export const api = {
   saveMap: (doc: unknown) => req<{ version: number }>("/maps", { method: "POST", body: JSON.stringify(doc) }),
   activateMap: (v: number) => req(`/maps/${v}/activate`, { method: "POST" }),
   cameras: () => req<CameraInfo[]>("/cameras"),
+  cameraSnapshot: (sourceId: string) => blob(`/cameras/snapshot?source_id=${encodeURIComponent(sourceId)}`),
+  cameraAoi: (sourceId: string) => req<{ source_id: string; points: number[][] }>(`/cameras/aoi?source_id=${encodeURIComponent(sourceId)}`),
+  saveCameraAoi: (sourceId: string, points: number[][]) => req(`/cameras/aoi?source_id=${encodeURIComponent(sourceId)}`, {
+    method: "PUT", body: JSON.stringify({ points }),
+  }),
   plateClasses: () => req<Array<{ name: string; price: number; color: string }>>("/plate-classes"),
   sessions: (status = "open") => req<Array<Record<string, unknown>>>(`/sessions?status=${status}`),
   session: (id: number) => req<TableSessionDetail>(`/sessions/${id}`),

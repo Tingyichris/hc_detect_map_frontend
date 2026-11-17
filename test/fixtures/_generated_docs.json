@@ -41,6 +41,7 @@
       "cameras": [
         {
           "id": "cam_a",
+          "source_id": "cam_a",
           "role": "source",
           "view_span_px": [
             [
@@ -59,6 +60,7 @@
         },
         {
           "id": "cam_b",
+          "source_id": "cam_b",
           "role": "table",
           "view_span_px": [
             [
@@ -88,6 +90,7 @@
         },
         {
           "id": "cam_c",
+          "source_id": "cam_c",
           "role": "table",
           "view_span_px": [
             [
@@ -107,6 +110,7 @@
         },
         {
           "id": "cam_d",
+          "source_id": "cam_d",
           "role": "table",
           "view_span_px": [
             [
@@ -170,6 +174,7 @@
       "cameras": [
         {
           "id": "cam_g0",
+          "source_id": "cam_g0",
           "role": "source",
           "view_span_px": [
             [
@@ -188,6 +193,7 @@
         },
         {
           "id": "cam_g1",
+          "source_id": "cam_g1",
           "role": "table",
           "view_span_px": [
             [
@@ -207,6 +213,7 @@
         },
         {
           "id": "cam_g2",
+          "source_id": "cam_g2",
           "role": "table",
           "view_span_px": [
             [
@@ -270,6 +277,7 @@
       "cameras": [
         {
           "id": "cam_w1",
+          "source_id": "cam_w1",
           "role": "source",
           "view_span_px": [
             [
@@ -288,6 +296,7 @@
         },
         {
           "id": "cam_w2",
+          "source_id": "cam_w2",
           "role": "table",
           "view_span_px": [
             [
@@ -361,6 +370,7 @@
       "cameras": [
         {
           "id": "cam_wrap",
+          "source_id": "cam_wrap",
           "role": "source",
           "view_span_px": [
             [
@@ -419,6 +429,7 @@
       "cameras": [
         {
           "id": "cam_o1",
+          "source_id": "cam_o1",
           "role": "source",
           "view_span_px": [
             [
@@ -437,6 +448,7 @@
         },
         {
           "id": "cam_o2",
+          "source_id": "cam_o2",
           "role": "table",
           "view_span_px": [
             [
@@ -537,6 +549,7 @@
       "cameras": [
         {
           "id": "cam_dup",
+          "source_id": "cam_dup",
           "role": "source",
           "view_span_px": [
             [
@@ -555,6 +568,7 @@
         },
         {
           "id": "cam_dup",
+          "source_id": "cam_dup",
           "role": "source",
           "view_span_px": [
             [
@@ -617,6 +631,7 @@
       "cameras": [
         {
           "id": "cam_notable",
+          "source_id": "cam_notable",
           "role": "table",
           "view_span_px": [
             [
@@ -679,6 +694,7 @@
       "cameras": [
         {
           "id": "cam_off",
+          "source_id": "cam_off",
           "role": "source",
           "view_span_px": [
             [
@@ -741,6 +757,7 @@
       "cameras": [
         {
           "id": "cam_cp",
+          "source_id": "cam_cp",
           "role": "source",
           "view_span_px": [
             [
@@ -803,6 +820,7 @@
       "cameras": [
         {
           "id": "cam_nospan",
+          "source_id": "cam_nospan",
           "role": "source",
           "counting_point_px": [
             120,

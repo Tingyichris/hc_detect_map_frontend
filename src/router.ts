@@ -8,5 +8,6 @@ export const router = createRouter({
     { path: "/tables", component: () => import("./views/TablesView.vue") },
     { path: "/editor", component: () => import("./views/MapEditorView.vue") },
     { path: "/review", component: () => import("./views/ReviewView.vue") },
+    { path: "/camera-aoi", component: () => import("./views/CameraAoiView.vue") },
   ],
 });

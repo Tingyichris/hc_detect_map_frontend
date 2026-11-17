@@ -18,6 +18,7 @@ import { simplifyPathForEditing } from "@/lib/trackShape";
 // Save emits real view_span / counting_point / role / optional pickup_zone fields via mapDoc.ts.
 type Cam = {
   id: string;
+  source_id?: string;
   marker_px: Pt;
   role: string;
   table_id?: string;
@@ -57,6 +58,7 @@ const pointScale = ref(1);
 let appliedFloorplanWidth = 1920;
 let appliedFloorplanHeight = 1080;
 const cameras = ref<Cam[]>([]);
+const cameraSources = ref<import("@/api/rest").CameraInfo[]>([]);
 const tool = ref<Tool>("draw");
 const guideStep = ref(1);
 const leftScrollTop = ref(0);
@@ -781,6 +783,7 @@ onMounted(() => {
   window.addEventListener("keyup", onKeyUp);
   window.addEventListener("resize", resetView);
   loadCurrent();
+  api.cameras().then((rows) => (cameraSources.value = rows)).catch(() => undefined);
   leftRailObserver = new ResizeObserver(measureLeftHeader);
   if (guideRef.value) leftRailObserver.observe(guideRef.value);
   if (toolbarRef.value) leftRailObserver.observe(toolbarRef.value);
@@ -887,6 +890,7 @@ function applyMap(m: TrackMapDoc) {
     const rec = c as Record<string, unknown>;
     return {
       id: String(rec.id ?? `cam-${i + 1}`),
+      source_id: typeof rec.source_id === "string" ? rec.source_id : undefined,
       role: String(rec.role ?? "table"),
       table_id: typeof rec.table_id === "string" ? rec.table_id : undefined,
       marker_px: (rec.marker_px as Pt) ?? (rec.counting_point_px as Pt) ?? [0, 0],
@@ -1205,6 +1209,22 @@ function errText(e: unknown): string {
             </label>
             <template v-if="selCamObj">
               <label>鏡頭編號<input class="cid" :value="selCamObj.id" @change="renameCam(selCamObj, $event)" /></label>
+              <label>實體來源鏡頭
+                <select v-model="selCamObj.source_id">
+                  <option :value="undefined">尚未指定</option>
+                  <optgroup
+                    v-for="pi in [...new Set(cameraSources.map((source) => source.pi_id || '舊版'))]"
+                    :key="pi"
+                    :label="pi"
+                  >
+                    <option
+                      v-for="source in cameraSources.filter((item) => (item.pi_id || '舊版') === pi)"
+                      :key="source.source_id"
+                      :value="source.source_id"
+                    >{{ source.camera_id }} · {{ source.state === 'online' ? '在線' : '離線' }}</option>
+                  </optgroup>
+                </select>
+              </label>
               <label>鏡頭用途
                 <select :value="selCamObj.role" @change="setRole(selCamObj, $event)">
                   <option value="table">桌邊鏡頭</option>

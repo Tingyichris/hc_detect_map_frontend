@@ -17,6 +17,7 @@ export const TRACK_HIT_PX = 8;
 
 export type ValCam = {
   id: string;
+  source_id?: string;
   role: string;
   table_id?: string;
   view_span_px?: Pt[];
@@ -73,6 +74,14 @@ export function blockingMessage(input: ValInput): string | null {
   if (path.length < 3) return "軌道至少需要 3 個點才能存檔。";
   const dup = duplicateIds(cameras);
   if (dup.size) return `鏡頭 id 重複,請先改掉:${[...dup].join(", ")}`;
+  const seenSources = new Set<string>();
+  const duplicateSources = new Set<string>();
+  for (const camera of cameras) {
+    const source = camera.source_id?.trim() || camera.id;
+    (seenSources.has(source) ? duplicateSources : seenSources).add(source);
+  }
+  if (duplicateSources.size)
+    return `實體來源鏡頭重複配置:${[...duplicateSources].join(", ")}`;
 
   const g = new TrackGeometry(path, closed);
   const noSpan = cameras.filter((c) => c.view_span_px?.length !== 2);

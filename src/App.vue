@@ -11,6 +11,7 @@ import { RouterLink, RouterView } from "vue-router";
         <RouterLink to="/tables">桌位瀏覽</RouterLink>
         <RouterLink to="/editor">地圖設定</RouterLink>
         <RouterLink to="/review">事件覆核</RouterLink>
+        <RouterLink to="/camera-aoi">鏡頭 AOI</RouterLink>
       </nav>
     </header>
     <main><RouterView /></main>
