@@ -9,17 +9,94 @@ const points = ref<Pt[]>([]);
 const imageUrl = ref("");
 const message = ref("");
 const active = computed(() => cameras.value.find((c) => c.source_id === selected.value));
+const onlineCount = computed(() => cameras.value.filter((c) => c.state === "online").length);
+const sortedCameras = computed(() => [...cameras.value].sort((a, b) => {
+  const onlineDiff = Number(b.state === "online") - Number(a.state === "online");
+  return onlineDiff || a.source_id.localeCompare(b.source_id, undefined, { numeric: true });
+}));
+let loadSequence = 0;
+let snapshotSequence = 0;
+let cameraPoll: ReturnType<typeof setInterval> | null = null;
+
+function releaseImage() {
+  if (imageUrl.value) URL.revokeObjectURL(imageUrl.value);
+  imageUrl.value = "";
+}
 
 async function loadCamera() {
   if (!selected.value) return;
+  const sequence = ++loadSequence;
+  const camera = active.value;
   message.value = "載入中…";
-  if (imageUrl.value) URL.revokeObjectURL(imageUrl.value);
-  const [image, aoi] = await Promise.all([
-    api.cameraSnapshot(selected.value), api.cameraAoi(selected.value),
+  // A failed request must never leave the previous camera's image or AOI on screen.
+  releaseImage();
+  points.value = [];
+  const [imageResult, aoiResult] = await Promise.allSettled([
+    camera?.state === "online" && camera.snapshot_url
+      ? api.cameraSnapshot(selected.value)
+      : Promise.resolve(null),
+    api.cameraAoi(selected.value),
   ]);
-  imageUrl.value = URL.createObjectURL(image);
-  points.value = (aoi.points ?? []).map((p) => [p[0], p[1]] as Pt);
-  message.value = "";
+  if (sequence !== loadSequence) return;
+  if (imageResult.status === "fulfilled" && imageResult.value) {
+    imageUrl.value = URL.createObjectURL(imageResult.value);
+  }
+  if (aoiResult.status === "fulfilled") {
+    points.value = (aoiResult.value.points ?? []).map((p) => [p[0], p[1]] as Pt);
+  }
+  if (camera?.state !== "online") message.value = "此鏡頭沒有近期 MQTT 心跳，判定為離線";
+  else if (!camera.snapshot_url) message.value = "已收到 MQTT，但尚未收到即時快照";
+  else if (imageResult.status === "rejected") message.value = "即時快照載入失敗";
+  else if (aoiResult.status === "rejected") message.value = "AOI 載入失敗";
+  else message.value = "";
+}
+
+async function refreshSnapshot() {
+  const sourceId = selected.value;
+  const camera = active.value;
+  if (!sourceId || camera?.state !== "online" || !camera.snapshot_url) {
+    releaseImage();
+    if (camera?.state === "online") message.value = "已收到 MQTT，但尚未收到即時快照";
+    return;
+  }
+  const sequence = ++snapshotSequence;
+  try {
+    const image = await api.cameraSnapshot(sourceId);
+    if (sequence !== snapshotSequence || sourceId !== selected.value) return;
+    const nextUrl = URL.createObjectURL(image);
+    const previousUrl = imageUrl.value;
+    imageUrl.value = nextUrl;
+    if (previousUrl) URL.revokeObjectURL(previousUrl);
+    message.value = "即時畫面已更新";
+  } catch {
+    if (sequence !== snapshotSequence || sourceId !== selected.value) return;
+    releaseImage();
+    message.value = "即時快照載入失敗";
+  }
+}
+
+async function refreshCameras(selectFirst = false) {
+  cameras.value = await api.cameras();
+  if (!cameras.value.length) {
+    selected.value = "";
+    loadSequence++;
+    snapshotSequence++;
+    points.value = [];
+    releaseImage();
+    message.value = "尚未收到任何樹莓派 MQTT 註冊資訊";
+    return;
+  }
+  if (selectFirst || !cameras.value.some((c) => c.source_id === selected.value)) {
+    const preferred = sortedCameras.value.find((c) => c.state === "online" && c.snapshot_url)
+      ?? sortedCameras.value.find((c) => c.state === "online")
+      ?? sortedCameras.value[0];
+    selected.value = preferred?.source_id ?? "";
+  }
+}
+
+function lastSeenText(camera: CameraInfo) {
+  if (camera.last_seen_age_s < 2) return "剛剛收到 MQTT";
+  return `${Math.round(camera.last_seen_age_s)} 秒前收到 MQTT`;
 }
 
 function canvasPoint(ev: PointerEvent): Pt {
@@ -40,25 +117,46 @@ function movePoint(index: number, ev: PointerEvent) {
 async function save() {
   if (points.value.length !== 4) return;
   await api.saveCameraAoi(selected.value, points.value);
+  if (active.value) active.value.has_aoi = true;
   message.value = "AOI 已儲存並同步給樹莓派";
 }
 watch(selected, () => loadCamera().catch((e) => (message.value = String(e))));
 onMounted(async () => {
-  cameras.value = await api.cameras();
-  if (cameras.value.length) selected.value = cameras.value[0].source_id;
+  await refreshCameras(true);
+  cameraPoll = setInterval(async () => {
+    try {
+      await refreshCameras();
+      await refreshSnapshot();
+    } catch {
+      message.value = "鏡頭狀態更新失敗";
+    }
+  }, 10_000);
 });
-onUnmounted(() => { if (imageUrl.value) URL.revokeObjectURL(imageUrl.value); });
+onUnmounted(() => {
+  loadSequence++;
+  snapshotSequence++;
+  if (cameraPoll) clearInterval(cameraPoll);
+  releaseImage();
+});
 </script>
 
 <template>
   <div class="page">
-    <aside><h2>鏡頭 AOI</h2><button v-for="c in cameras" :key="c.source_id"
-      :class="{ active: selected === c.source_id }" @click="selected = c.source_id">
-      <strong>{{ c.pi_id || "舊版" }} / {{ c.camera_id }}</strong>
-      <small>{{ c.state }} · {{ c.has_aoi ? "AOI 已設定" : "尚未設定" }}</small>
-    </button></aside>
+    <aside><div class="aside-title"><h2>鏡頭 AOI</h2><span>{{ onlineCount }}/{{ cameras.length }} 在線</span></div>
+      <p v-if="!cameras.length" class="no-cameras">等待樹莓派 MQTT 註冊…</p>
+      <button v-for="c in sortedCameras" :key="c.source_id"
+        :class="{ active: selected === c.source_id, online: c.state === 'online', offline: c.state !== 'online' }"
+        @click="selected = c.source_id">
+        <span class="camera-name"><i aria-hidden="true"></i><strong>{{ c.pi_id || "舊版" }} / {{ c.camera_id }}</strong>
+          <b>{{ c.state === "online" ? "在線" : "離線" }}</b></span>
+        <small>{{ lastSeenText(c) }} · {{ c.has_aoi ? "AOI 已設定" : "尚未設定" }}{{ c.snapshot_url ? " · 有即時快照" : " · 無快照" }}</small>
+      </button>
+    </aside>
     <main>
-      <header><div><h2>{{ active?.source_id || "請選擇鏡頭" }}</h2><p>依序點四個角，拖曳圓點可調整。</p></div>
+      <header><div><div class="active-title"><h2>{{ active?.source_id || "請選擇鏡頭" }}</h2>
+        <span v-if="active" :class="active.state === 'online' ? 'status-online' : 'status-offline'">
+          {{ active.state === "online" ? "● 在線" : "○ 離線" }}
+        </span></div><p>依序點四個角，拖曳圓點可調整。</p></div>
         <button @click="loadCamera">更新畫面</button></header>
       <div v-if="imageUrl" class="stage">
         <div class="frame"><img :src="imageUrl" alt="鏡頭最新畫面" />
@@ -69,12 +167,12 @@ onUnmounted(() => { if (imageUrl.value) URL.revokeObjectURL(imageUrl.value); });
           </svg>
         </div>
       </div>
-      <p v-else class="empty">目前沒有可用快照</p>
+      <p v-else class="empty">{{ message || "目前沒有可用的即時快照" }}</p>
       <footer><button @click="points = []">重畫</button><button class="primary" :disabled="points.length !== 4" @click="save">儲存 AOI</button><span>{{ message }}</span></footer>
     </main>
   </div>
 </template>
 
 <style scoped>
-.page{display:grid;grid-template-columns:260px 1fr;gap:18px;height:100%}aside,main{background:#fff;border:1px solid #dfe8e5;border-radius:14px;padding:16px}aside{overflow:auto}aside button{display:flex;flex-direction:column;width:100%;text-align:left;margin:7px 0;padding:10px;border:0;border-radius:8px;background:#f1f6f4}aside button.active{background:#dff2ec;color:#126b58}small,p{color:#74817d}main{display:flex;flex-direction:column;min-width:0}header,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}h2,p{margin:0 0 6px}.stage{position:relative;flex:1;min-height:0;background:#17201e;display:grid;place-items:center;overflow:hidden}.frame{position:relative;display:grid;max-width:100%;max-height:100%}.frame img{grid-area:1/1;max-width:100%;max-height:100%;display:block}.frame svg{grid-area:1/1;width:100%;height:100%;cursor:crosshair}.stage polygon{fill:#18a57a44;stroke:#20d09b;stroke-width:.006}.stage circle{fill:#fff;stroke:#e45151;stroke-width:.006;cursor:move}button{cursor:pointer;padding:8px 12px}.primary{background:#14705c;color:#fff;border:0;border-radius:7px}.empty{display:grid;place-items:center;flex:1}footer{justify-content:flex-start;padding-top:12px}@media(max-width:800px){.page{grid-template-columns:1fr;grid-template-rows:auto 1fr}}
+.page{display:grid;grid-template-columns:280px 1fr;gap:18px;height:100%}aside,main{background:#fff;border:1px solid #dfe8e5;border-radius:14px;padding:16px}aside{overflow:auto}.aside-title,.active-title{display:flex;align-items:center;justify-content:space-between;gap:10px}.aside-title>span{font-size:12px;color:#14705c;background:#e2f3ee;padding:4px 8px;border-radius:999px;white-space:nowrap}.no-cameras{padding:18px 8px;text-align:center;border:1px dashed #b8c7c2;border-radius:9px}aside button{display:flex;flex-direction:column;width:100%;text-align:left;margin:7px 0;padding:11px;border:1px solid transparent;border-radius:9px;background:#f1f6f4}.camera-name{display:flex;align-items:center;width:100%;gap:7px}.camera-name i{width:9px;height:9px;border-radius:50%;background:#9aa5a2;box-shadow:0 0 0 3px #e5e9e8}.camera-name strong{flex:1}.camera-name b{font-size:11px;font-weight:700;color:#7a8582}.online .camera-name i{background:#16a36f;box-shadow:0 0 0 3px #d5f4e8}.online .camera-name b,.status-online{color:#087a51}.offline{opacity:.62}.offline .camera-name b,.status-offline{color:#8a5555}aside button.active{background:#dff2ec;color:#126b58;border-color:#78cbb4;opacity:1}small,p{color:#74817d}.active-title{justify-content:flex-start}.active-title span{font-size:12px;font-weight:700}main{display:flex;flex-direction:column;min-width:0}header,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}h2,p{margin:0 0 6px}.stage{position:relative;flex:1;min-height:0;background:#17201e;display:grid;place-items:center;overflow:hidden}.frame{position:relative;display:grid;max-width:100%;max-height:100%}.frame img{grid-area:1/1;max-width:100%;max-height:100%;display:block}.frame svg{grid-area:1/1;width:100%;height:100%;cursor:crosshair}.stage polygon{fill:#18a57a44;stroke:#20d09b;stroke-width:.006}.stage circle{fill:#fff;stroke:#e45151;stroke-width:.006;cursor:move}button{cursor:pointer;padding:8px 12px}.primary{background:#14705c;color:#fff;border:0;border-radius:7px}.empty{display:grid;place-items:center;flex:1;text-align:center}footer{justify-content:flex-start;padding-top:12px}@media(max-width:800px){.page{grid-template-columns:1fr;grid-template-rows:auto 1fr}}
 </style>

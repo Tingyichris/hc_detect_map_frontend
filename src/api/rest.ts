@@ -20,7 +20,10 @@ async function upload<T>(path: string, body: FormData): Promise<T> {
 }
 
 async function blob(path: string): Promise<Blob> {
-  const res = await fetch(BASE + path, { headers: { Authorization: "Bearer dev" } });
+  const res = await fetch(BASE + path, {
+    headers: { Authorization: "Bearer dev" },
+    cache: "no-store",
+  });
   if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
   return res.blob();
 }
@@ -35,7 +38,11 @@ export interface CameraInfo {
   role: string;
   table_id: string | null;
   state: string;
+  reported_state: string;
   last_reason: string;
+  last_seen_at: string;
+  last_seen_age_s: number;
+  snapshot_updated_at: string | null;
 }
 export interface TrackMapDoc {
   version: number;
