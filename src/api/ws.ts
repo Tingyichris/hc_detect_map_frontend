@@ -2,7 +2,10 @@
 export interface PlateMsg {
   type: "plates";
   ts: number;
-  plates: Array<{ gid: string; s: number; class: string; color: string; status: string; seen_by: string[]; confidence: number }>;
+  plates: Array<{
+    gid: string; s: number; class: string; color: string; status: string;
+    seen_by: string[]; confidence: number;
+  }>;
   count_total: number;
   count_by_class: Record<string, number>;
   integrity: string;

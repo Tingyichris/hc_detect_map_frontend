@@ -96,7 +96,8 @@ describe("WI-6 coverage overlay colours match the strict definition (green n>=2 
     expect(c.yellow).toBeGreaterThan(0);
   });
 
-  it("save-warnings fixture surfaces BOTH map-schema warnings: a red stretch and a table covered only by its own camera", () => {
+  it("save-warnings fixture surfaces BOTH map-schema warnings: "
+    + "a red stretch and a table covered only by its own camera", () => {
     const f = byName("save-warnings-red-and-self-only");
     const g = geom(f);
     const arcs = buildArcs(g, f.editor.cameras);
@@ -158,7 +159,8 @@ describe("WI-2 view_span_px forward arc direction s0->s1 (D-4), incl. an arc cro
 });
 
 // -------------------------------- WI-2 items 3-4: covered arc invariant under reverse / setStart
-describe("WI-2 covered arc is preserved across a direction flip (reverse+swap, D-4) and rotation-invariant across setStart", () => {
+describe("WI-2 covered arc is preserved across a direction flip (reverse+swap, D-4) "
+  + "and rotation-invariant across setStart", () => {
   const f = byName("clean-loop-full-coverage");
   const PATH = f.editor.path;
   const CAMS = f.editor.cameras;
@@ -254,16 +256,23 @@ describe("WI-4 table_id iff role==table", () => {
       .cameras[0] as Record<string, unknown>;
 
   it("source camera never carries table_id, even with a stale value in state", () => {
-    const c = build({ id: "src", role: "source", table_id: "T99", view_span_px: [[120, 340], [430, 332]], counting_point_px: [120, 340] });
+    const c = build({
+      id: "src", role: "source", table_id: "T99",
+      view_span_px: [[120, 340], [430, 332]], counting_point_px: [120, 340],
+    });
     expect("table_id" in c).toBe(false);
   });
 
   it("table camera with a table_id keeps it (trimmed)", () => {
-    const c = build({ id: "t", role: "table", table_id: "  T07 ", view_span_px: [[120, 340], [430, 332]], counting_point_px: [120, 340] });
+    const c = build({
+      id: "t", role: "table", table_id: "  T07 ",
+      view_span_px: [[120, 340], [430, 332]], counting_point_px: [120, 340],
+    });
     expect(c.table_id).toBe("T07");
   });
 
-  it("table-camera-missing-table-id fixture: doc has role table and NO table_id key (preSaveBlock must block this)", () => {
+  it("table-camera-missing-table-id fixture: doc has role table and NO table_id key "
+    + "(preSaveBlock must block this)", () => {
     const f = byName("table-camera-missing-table-id");
     const c = build(f.editor.cameras[0], f.editor.path);
     expect(c.role).toBe("table");
@@ -278,7 +287,10 @@ describe("WI-4 table_id iff role==table", () => {
 describe("WI-5 pickup_zone_px: absent unless exactly 2 on-path points", () => {
   const f = byName("clean-loop-full-coverage");
   const build = (cam: DocCam) =>
-    buildMapDoc({ storeId: "s", imageId: "fp_local", width: 1920, height: 1080, path: f.editor.path, closed: true, cameras: [cam] })
+    buildMapDoc({
+      storeId: "s", imageId: "fp_local", width: 1920, height: 1080,
+      path: f.editor.path, closed: true, cameras: [cam],
+    })
       .cameras[0] as Record<string, unknown>;
 
   it("unset => no pickup_zone_px key", () => {
@@ -296,7 +308,11 @@ describe("WI-5 pickup_zone_px: absent unless exactly 2 on-path points", () => {
   });
 
   it("1 point => key dropped", () => {
-    const c = build({ id: "z1", role: "table", table_id: "T1", view_span_px: [[120, 340], [430, 332]], counting_point_px: [120, 340], pickup_zone_px: [[200, 340]] });
+    const c = build({
+      id: "z1", role: "table", table_id: "T1",
+      view_span_px: [[120, 340], [430, 332]], counting_point_px: [120, 340],
+      pickup_zone_px: [[200, 340]],
+    });
     expect("pickup_zone_px" in c).toBe(false);
   });
 });
@@ -311,7 +327,11 @@ describe("WI-7 buildMapDoc emits a doc that passes map-schema 'Editor validation
         storeId: "store-001", imageId: "fp_local", width: 1920, height: 1080,
         path: f.editor.path, closed: f.editor.closed, cameras: f.editor.cameras,
       });
-      GENERATED.push({ name: f.name, expect_from_dict: (f.expect as Record<string, unknown>).from_dict, doc: { ...doc, version: 1 } });
+      GENERATED.push({
+        name: f.name,
+        expect_from_dict: (f.expect as Record<string, unknown>).from_dict,
+        doc: { ...doc, version: 1 },
+      });
 
       expect(doc.store_id).toBe("store-001");
       expect(doc.floorplan).toEqual({ image_id: "fp_local", width_px: 1920, height_px: 1080 });
@@ -322,7 +342,10 @@ describe("WI-7 buildMapDoc emits a doc that passes map-schema 'Editor validation
         expect(["table", "source"]).toContain(c.role);
       }
 
-      const blockingValid = ["clean-loop-full-coverage", "coverage-gap", "open-path", "save-warnings-red-and-self-only", "span-arc-crosses-s0"];
+      const blockingValid = [
+        "clean-loop-full-coverage", "coverage-gap", "open-path",
+        "save-warnings-red-and-self-only", "span-arc-crosses-s0",
+      ];
       if (!blockingValid.includes(f.name)) return;
 
       const g = geom(f);

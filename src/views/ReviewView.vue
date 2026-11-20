@@ -54,7 +54,13 @@ function askTable(suggested: unknown): string {
 
 <style scoped>
 .review { display: grid; gap: 18px; max-width: 1200px; margin: 0 auto; }
-section { background: #fff; border: 1px solid #dfe8e5; border-radius: 14px; padding: 18px; box-shadow: 0 5px 18px rgba(32,63,55,.045); }
+section {
+  background: #fff;
+  border: 1px solid #dfe8e5;
+  border-radius: 14px;
+  padding: 18px;
+  box-shadow: 0 5px 18px rgba(32,63,55,.045);
+}
 h3 { margin: 0 0 14px; font-size: 16px; color: #39534c; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
 th { color: #75827e; font-weight: 600; background: #f7faf9; }
@@ -62,5 +68,13 @@ th, td { text-align: left; padding: 10px 9px; border-bottom: 1px solid #e8eeec; 
 ul { margin: 0; padding-left: 20px; } li { padding: 5px 0; }
 .critical { color: #e06c75; }
 .warn { color: #f6c453; }
-button { margin-right: 6px; background: #eef7f4; color: #176653; border: 1px solid #d8e8e3; border-radius: 7px; padding: 5px 9px; cursor: pointer; }
+button {
+  margin-right: 6px;
+  background: #eef7f4;
+  color: #176653;
+  border: 1px solid #d8e8e3;
+  border-radius: 7px;
+  padding: 5px 9px;
+  cursor: pointer;
+}
 </style>

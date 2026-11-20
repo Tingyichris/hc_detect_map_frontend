@@ -108,8 +108,10 @@ export const api = {
   activateMap: (v: number) => req(`/maps/${v}/activate`, { method: "POST" }),
   cameras: () => req<CameraInfo[]>("/cameras"),
   cameraSnapshot: (sourceId: string) => blob(`/cameras/snapshot?source_id=${encodeURIComponent(sourceId)}`),
-  cameraAoi: (sourceId: string) => req<{ source_id: string; points: number[][] }>(`/cameras/aoi?source_id=${encodeURIComponent(sourceId)}`),
-  saveCameraAoi: (sourceId: string, points: number[][]) => req(`/cameras/aoi?source_id=${encodeURIComponent(sourceId)}`, {
+  cameraAoi: (sourceId: string) =>
+    req<{ source_id: string; points: number[][] }>(`/cameras/aoi?source_id=${encodeURIComponent(sourceId)}`),
+  saveCameraAoi: (sourceId: string, points: number[][]) =>
+    req(`/cameras/aoi?source_id=${encodeURIComponent(sourceId)}`, {
     method: "PUT", body: JSON.stringify({ points }),
   }),
   plateClasses: () => req<Array<{ name: string; price: number; color: string }>>("/plate-classes"),

@@ -149,7 +149,8 @@ onUnmounted(() => {
         @click="selected = c.source_id">
         <span class="camera-name"><i aria-hidden="true"></i><strong>{{ c.pi_id || "舊版" }} / {{ c.camera_id }}</strong>
           <b>{{ c.state === "online" ? "在線" : "離線" }}</b></span>
-        <small>{{ lastSeenText(c) }} · {{ c.has_aoi ? "AOI 已設定" : "尚未設定" }}{{ c.snapshot_url ? " · 有即時快照" : " · 無快照" }}</small>
+        <small>{{ lastSeenText(c) }} · {{ c.has_aoi ? "AOI 已設定" : "尚未設定" }}{{
+          c.snapshot_url ? " · 有即時快照" : " · 無快照" }}</small>
       </button>
     </aside>
     <main>
@@ -168,11 +169,188 @@ onUnmounted(() => {
         </div>
       </div>
       <p v-else class="empty">{{ message || "目前沒有可用的即時快照" }}</p>
-      <footer><button @click="points = []">重畫</button><button class="primary" :disabled="points.length !== 4" @click="save">儲存 AOI</button><span>{{ message }}</span></footer>
+      <footer>
+      <button @click="points = []">重畫</button>
+      <button class="primary" :disabled="points.length !== 4" @click="save">儲存 AOI</button>
+      <span>{{ message }}</span>
+      </footer>
     </main>
   </div>
 </template>
 
 <style scoped>
-.page{display:grid;grid-template-columns:280px 1fr;gap:18px;height:100%}aside,main{background:#fff;border:1px solid #dfe8e5;border-radius:14px;padding:16px}aside{overflow:auto}.aside-title,.active-title{display:flex;align-items:center;justify-content:space-between;gap:10px}.aside-title>span{font-size:12px;color:#14705c;background:#e2f3ee;padding:4px 8px;border-radius:999px;white-space:nowrap}.no-cameras{padding:18px 8px;text-align:center;border:1px dashed #b8c7c2;border-radius:9px}aside button{display:flex;flex-direction:column;width:100%;text-align:left;margin:7px 0;padding:11px;border:1px solid transparent;border-radius:9px;background:#f1f6f4}.camera-name{display:flex;align-items:center;width:100%;gap:7px}.camera-name i{width:9px;height:9px;border-radius:50%;background:#9aa5a2;box-shadow:0 0 0 3px #e5e9e8}.camera-name strong{flex:1}.camera-name b{font-size:11px;font-weight:700;color:#7a8582}.online .camera-name i{background:#16a36f;box-shadow:0 0 0 3px #d5f4e8}.online .camera-name b,.status-online{color:#087a51}.offline{opacity:.62}.offline .camera-name b,.status-offline{color:#8a5555}aside button.active{background:#dff2ec;color:#126b58;border-color:#78cbb4;opacity:1}small,p{color:#74817d}.active-title{justify-content:flex-start}.active-title span{font-size:12px;font-weight:700}main{display:flex;flex-direction:column;min-width:0}header,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}h2,p{margin:0 0 6px}.stage{position:relative;flex:1;min-height:0;background:#17201e;display:grid;place-items:center;overflow:hidden}.frame{position:relative;display:grid;max-width:100%;max-height:100%}.frame img{grid-area:1/1;max-width:100%;max-height:100%;display:block}.frame svg{grid-area:1/1;width:100%;height:100%;cursor:crosshair}.stage polygon{fill:#18a57a44;stroke:#20d09b;stroke-width:.006}.stage circle{fill:#fff;stroke:#e45151;stroke-width:.006;cursor:move}button{cursor:pointer;padding:8px 12px}.primary{background:#14705c;color:#fff;border:0;border-radius:7px}.empty{display:grid;place-items:center;flex:1;text-align:center}footer{justify-content:flex-start;padding-top:12px}@media(max-width:800px){.page{grid-template-columns:1fr;grid-template-rows:auto 1fr}}
+.page {
+  display:grid;
+  grid-template-columns:280px 1fr;
+  gap:18px;
+  height:100%;
+}
+aside,main {
+  background:#fff;
+  border:1px solid #dfe8e5;
+  border-radius:14px;
+  padding:16px;
+}
+aside {
+  overflow:auto;
+}
+.aside-title,.active-title {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+}
+.aside-title>span {
+  font-size:12px;
+  color:#14705c;
+  background:#e2f3ee;
+  padding:4px 8px;
+  border-radius:999px;
+  white-space:nowrap;
+}
+.no-cameras {
+  padding:18px 8px;
+  text-align:center;
+  border:1px dashed #b8c7c2;
+  border-radius:9px;
+}
+aside button {
+  display:flex;
+  flex-direction:column;
+  width:100%;
+  text-align:left;
+  margin:7px 0;
+  padding:11px;
+  border:1px solid transparent;
+  border-radius:9px;
+  background:#f1f6f4;
+}
+.camera-name {
+  display:flex;
+  align-items:center;
+  width:100%;
+  gap:7px;
+}
+.camera-name i {
+  width:9px;
+  height:9px;
+  border-radius:50%;
+  background:#9aa5a2;
+  box-shadow:0 0 0 3px #e5e9e8;
+}
+.camera-name strong {
+  flex:1;
+}
+.camera-name b {
+  font-size:11px;
+  font-weight:700;
+  color:#7a8582;
+}
+.online .camera-name i {
+  background:#16a36f;
+  box-shadow:0 0 0 3px #d5f4e8;
+}
+.online .camera-name b,.status-online {
+  color:#087a51;
+}
+.offline {
+  opacity:.62;
+}
+.offline .camera-name b,.status-offline {
+  color:#8a5555;
+}
+aside button.active {
+  background:#dff2ec;
+  color:#126b58;
+  border-color:#78cbb4;
+  opacity:1;
+}
+small,p {
+  color:#74817d;
+}
+.active-title {
+  justify-content:flex-start;
+}
+.active-title span {
+  font-size:12px;
+  font-weight:700;
+}
+main {
+  display:flex;
+  flex-direction:column;
+  min-width:0;
+}
+header,footer {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+}
+h2,p {
+  margin:0 0 6px;
+}
+.stage {
+  position:relative;
+  flex:1;
+  min-height:0;
+  background:#17201e;
+  display:grid;
+  place-items:center;
+  overflow:hidden;
+}
+.frame {
+  position:relative;
+  display:grid;
+  max-width:100%;
+  max-height:100%;
+}
+.frame img {
+  grid-area:1/1;
+  max-width:100%;
+  max-height:100%;
+  display:block;
+}
+.frame svg {
+  grid-area:1/1;
+  width:100%;
+  height:100%;
+  cursor:crosshair;
+}
+.stage polygon {
+  fill:#18a57a44;
+  stroke:#20d09b;
+  stroke-width:.006;
+}
+.stage circle {
+  fill:#fff;
+  stroke:#e45151;
+  stroke-width:.006;
+  cursor:move;
+}
+button {
+  cursor:pointer;
+  padding:8px 12px;
+}
+.primary {
+  background:#14705c;
+  color:#fff;
+  border:0;
+  border-radius:7px;
+}
+.empty {
+  display:grid;
+  place-items:center;
+  flex:1;
+  text-align:center;
+}
+footer {
+  justify-content:flex-start;
+  padding-top:12px;
+}
+@media(max-width:800px) {
+  .page {
+    grid-template-columns:1fr;
+    grid-template-rows:auto 1fr;
+  }
+}
 </style>
