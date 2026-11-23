@@ -108,6 +108,8 @@ export const api = {
   activateMap: (v: number) => req(`/maps/${v}/activate`, { method: "POST" }),
   cameras: () => req<CameraInfo[]>("/cameras"),
   cameraSnapshot: (sourceId: string) => blob(`/cameras/snapshot?source_id=${encodeURIComponent(sourceId)}`),
+  requestCameraSnapshot: (sourceId: string) =>
+    req(`/cameras/snapshot/request?source_id=${encodeURIComponent(sourceId)}`, { method: "POST" }),
   cameraAoi: (sourceId: string) =>
     req<{ source_id: string; points: number[][] }>(`/cameras/aoi?source_id=${encodeURIComponent(sourceId)}`),
   saveCameraAoi: (sourceId: string, points: number[][]) =>

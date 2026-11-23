@@ -23,17 +23,32 @@ function releaseImage() {
   imageUrl.value = "";
 }
 
+async function loadSnapshotAfterRequest(sourceId: string): Promise<Blob | null> {
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    try {
+      return await api.cameraSnapshot(sourceId);
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+  }
+  return null;
+}
+
 async function loadCamera() {
   if (!selected.value) return;
   const sequence = ++loadSequence;
   const camera = active.value;
   message.value = "載入中…";
+  if (camera?.state === "online") {
+    message.value = "正在向鏡頭要求快照…";
+    await api.requestCameraSnapshot(selected.value).catch(() => undefined);
+  }
   // A failed request must never leave the previous camera's image or AOI on screen.
   releaseImage();
   points.value = [];
   const [imageResult, aoiResult] = await Promise.allSettled([
-    camera?.state === "online" && camera.snapshot_url
-      ? api.cameraSnapshot(selected.value)
+    camera?.state === "online"
+      ? loadSnapshotAfterRequest(selected.value)
       : Promise.resolve(null),
     api.cameraAoi(selected.value),
   ]);
@@ -44,35 +59,13 @@ async function loadCamera() {
   if (aoiResult.status === "fulfilled") {
     points.value = (aoiResult.value.points ?? []).map((p) => [p[0], p[1]] as Pt);
   }
-  if (camera?.state !== "online") message.value = "此鏡頭沒有近期 MQTT 心跳，判定為離線";
-  else if (!camera.snapshot_url) message.value = "已收到 MQTT，但尚未收到即時快照";
+  if (camera?.state !== "online") message.value = "此鏡頭的 MQTT 連線已離線";
+  else if (imageResult.status === "fulfilled" && !imageResult.value) {
+    message.value = "鏡頭回應逾時，尚未收到即時快照";
+  }
   else if (imageResult.status === "rejected") message.value = "即時快照載入失敗";
   else if (aoiResult.status === "rejected") message.value = "AOI 載入失敗";
   else message.value = "";
-}
-
-async function refreshSnapshot() {
-  const sourceId = selected.value;
-  const camera = active.value;
-  if (!sourceId || camera?.state !== "online" || !camera.snapshot_url) {
-    releaseImage();
-    if (camera?.state === "online") message.value = "已收到 MQTT，但尚未收到即時快照";
-    return;
-  }
-  const sequence = ++snapshotSequence;
-  try {
-    const image = await api.cameraSnapshot(sourceId);
-    if (sequence !== snapshotSequence || sourceId !== selected.value) return;
-    const nextUrl = URL.createObjectURL(image);
-    const previousUrl = imageUrl.value;
-    imageUrl.value = nextUrl;
-    if (previousUrl) URL.revokeObjectURL(previousUrl);
-    message.value = "即時畫面已更新";
-  } catch {
-    if (sequence !== snapshotSequence || sourceId !== selected.value) return;
-    releaseImage();
-    message.value = "即時快照載入失敗";
-  }
 }
 
 async function refreshCameras(selectFirst = false) {
@@ -95,8 +88,8 @@ async function refreshCameras(selectFirst = false) {
 }
 
 function lastSeenText(camera: CameraInfo) {
-  if (camera.last_seen_age_s < 2) return "剛剛收到 MQTT";
-  return `${Math.round(camera.last_seen_age_s)} 秒前收到 MQTT`;
+  if (camera.last_seen_age_s < 2) return "MQTT 狀態剛更新";
+  return `MQTT 狀態於 ${Math.round(camera.last_seen_age_s)} 秒前更新`;
 }
 
 function canvasPoint(ev: PointerEvent): Pt {
@@ -126,7 +119,6 @@ onMounted(async () => {
   cameraPoll = setInterval(async () => {
     try {
       await refreshCameras();
-      await refreshSnapshot();
     } catch {
       message.value = "鏡頭狀態更新失敗";
     }
