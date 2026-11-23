@@ -88,7 +88,7 @@ const cameras = computed(() => {
       id: String(c.id),
       marker_px: raw && g ? g.snap(raw).pt : raw,
       role: String(c.role ?? "table"),
-      state: track.cameraStates[String(c.id)]?.state ?? "offline",
+      state: track.cameraStates[String(c.source_id ?? c.id)]?.state ?? "offline",
     };
   });
 });
