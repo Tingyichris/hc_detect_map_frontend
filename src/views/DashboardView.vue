@@ -97,7 +97,7 @@ const floorplanUrl = computed(() =>
 );
 
 onMounted(async () => {
-  await Promise.all([track.loadMap(), sessions.refresh()]);
+  await Promise.all([track.loadMap(), track.loadCameraStates(), sessions.refresh()]);
   track.start();
   window.addEventListener("resize", resetMapView);
 });

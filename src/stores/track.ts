@@ -28,6 +28,15 @@ export const useTrackStore = defineStore("track", {
     async loadMap() {
       this.map = await api.currentMap();
     },
+    async loadCameraStates() {
+      const cameras = await api.cameras();
+      this.cameraStates = Object.fromEntries(
+        cameras.map((camera) => [camera.source_id, {
+          state: camera.state,
+          reason: camera.last_reason,
+        }]),
+      );
+    },
     start() {
       if (this._connection) return;
       this._connection = connectLiveFeed((m: ServerMsg) => this._onMsg(m));
