@@ -8,6 +8,7 @@ const selected = ref("");
 const points = ref<Pt[]>([]);
 const imageUrl = ref("");
 const message = ref("");
+const imageZoom = ref(1);
 const active = computed(() => cameras.value.find((c) => c.source_id === selected.value));
 const onlineCount = computed(() => cameras.value.filter((c) => c.state === "online").length);
 const sortedCameras = computed(() => [...cameras.value].sort((a, b) => {
@@ -21,6 +22,11 @@ let cameraPoll: ReturnType<typeof setInterval> | null = null;
 function releaseImage() {
   if (imageUrl.value) URL.revokeObjectURL(imageUrl.value);
   imageUrl.value = "";
+}
+
+function zoomImage(ev: WheelEvent) {
+  ev.preventDefault();
+  imageZoom.value = Math.min(3, Math.max(0.5, imageZoom.value * (ev.deltaY < 0 ? 1.1 : 1 / 1.1)));
 }
 
 async function loadSnapshotAfterRequest(sourceId: string): Promise<Blob | null> {
@@ -45,6 +51,7 @@ async function loadCamera() {
   }
   // A failed request must never leave the previous camera's image or AOI on screen.
   releaseImage();
+  imageZoom.value = 1;
   points.value = [];
   const [imageResult, aoiResult] = await Promise.allSettled([
     camera?.state === "online"
@@ -151,11 +158,11 @@ onUnmounted(() => {
           {{ active.state === "online" ? "● 在線" : "○ 離線" }}
         </span></div><p>依序點四個角，拖曳圓點可調整。</p></div>
         <button @click="loadCamera">更新畫面</button></header>
-      <div v-if="imageUrl" class="stage">
-        <div class="frame"><img :src="imageUrl" alt="鏡頭最新畫面" />
+      <div v-if="imageUrl" class="stage" @wheel="zoomImage">
+        <div class="frame" :style="{ transform: `scale(${imageZoom})` }"><img :src="imageUrl" alt="鏡頭最新畫面" />
           <svg viewBox="0 0 1 1" preserveAspectRatio="none" @pointerdown="addPoint">
             <polygon v-if="points.length >= 3" :points="points.map(p => p.join(',')).join(' ')" />
-            <circle v-for="(p,i) in points" :key="i" :cx="p[0]" :cy="p[1]" r=".014"
+            <circle v-for="(p,i) in points" :key="i" :cx="p[0]" :cy="p[1]" r=".008"
               @pointermove="($event.buttons & 1) && movePoint(i, $event)" @pointerdown.stop />
           </svg>
         </div>
@@ -288,13 +295,16 @@ h2,p {
   background:#17201e;
   display:grid;
   place-items:center;
-  overflow:hidden;
+  overflow:auto;
+  align-items:start;
+  justify-items:center;
 }
 .frame {
   position:relative;
   display:grid;
   max-width:100%;
   max-height:100%;
+  transform-origin:top center;
 }
 .frame img {
   grid-area:1/1;
