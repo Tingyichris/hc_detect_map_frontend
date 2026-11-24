@@ -79,6 +79,7 @@ export function useMapPersistence(s: EditorState, ops: TrackOps, history: Editor
       view_span_px: camera.view_span_px?.map(scalePoint),
       counting_point_px: camera.counting_point_px ? scalePoint(camera.counting_point_px) : undefined,
       pickup_zone_px: camera.pickup_zone_px?.map(scalePoint),
+      turn_point_px: camera.turn_point_px ? scalePoint(camera.turn_point_px) : undefined,
     }));
     appliedFloorplanWidth = nextWidth;
     appliedFloorplanHeight = nextHeight;
@@ -104,6 +105,7 @@ export function useMapPersistence(s: EditorState, ops: TrackOps, history: Editor
       if (cam.view_span_px) cam.view_span_px = cam.view_span_px.map(move);
       if (cam.counting_point_px) cam.counting_point_px = move(cam.counting_point_px);
       if (cam.pickup_zone_px) cam.pickup_zone_px = cam.pickup_zone_px.map(move);
+      if (cam.turn_point_px) cam.turn_point_px = move(cam.turn_point_px);
     }
   }
 
@@ -138,6 +140,7 @@ export function useMapPersistence(s: EditorState, ops: TrackOps, history: Editor
         view_span_px: pair(rec.view_span_px),
         counting_point_px: one(rec.counting_point_px),
         pickup_zone_px: pair(rec.pickup_zone_px),
+        turn_point_px: one(rec.turn_point_px),
       };
     });
     if (!editorPath?.length && savedPath.length >= 2 && renderPath.value.length >= 2) {

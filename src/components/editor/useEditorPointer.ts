@@ -27,6 +27,14 @@ export function useEditorPointer(s: EditorState, ops: TrackOps, history: EditorH
   // pickMode selects which: view_span (2) -> counting_point (1) -> pickup_zone (2, optional).
   // Returns true when the click was consumed.
   function pickOnSelectedCamera(cam: Cam, t: { p: Pt; k: number }): boolean {
+    const snapped = ops.trackSnap(t.p, TRACK_HIT_PX * t.k);
+    if (pickMode.value === "turn") {
+      if (snapped) {
+        pushHistory();
+        cam.turn_point_px = snapped.pt;
+      } else flashTrackMiss();
+      return true;
+    }
     const spEp = hitEnd(cam.view_span_px, t.p, HIT_PX * t.k);
     if (spEp !== null) {
       drag = { kind: "span", id: cam.id, idx: spEp };
@@ -39,7 +47,6 @@ export function useEditorPointer(s: EditorState, ops: TrackOps, history: EditorH
       armed = true;
       return true;
     }
-    const snapped = ops.trackSnap(t.p, TRACK_HIT_PX * t.k);
     const sp = cam.view_span_px ?? [];
     if (pickMode.value === "count") {
       if (sp.length === 2 && snapped) {

@@ -11,6 +11,7 @@ export type CanvasCamera = {
   view_span_px?: Pt[];
   counting_point_px?: Pt;
   pickup_zone_px?: Pt[];
+  turn_point_px?: Pt;
   span_auto?: boolean; // editor-only: span auto-seeded, not yet confirmed (WI-12)
 };
 export type CanvasPlate = { gid: string; s: number; class: string; color?: string; status: string };
@@ -379,6 +380,7 @@ export function drawCameras(ctx: Ctx, props: MapCanvasProps, scale: number) {
     }
     if (props.selectedCameraId === cam.id) ring(ctx, p, 14, "#f6c453", scale, 2);
     if (props.hoverCameraId === cam.id && props.selectedCameraId !== cam.id) ring(ctx, p, 13, "#8892a6", scale, 1.5);
+    if (cam.turn_point_px) ring(ctx, cam.turn_point_px, 12, "#a879f2", scale, 2);
     ctx.beginPath();
     ctx.arc(p[0], p[1], 9 * scale, 0, Math.PI * 2);
     ctx.fillStyle = cam.state === "online" ? "#4fd1c5" : cam.state === "degraded" ? "#f6c453" : "#e06c75";

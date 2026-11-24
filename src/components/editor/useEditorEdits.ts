@@ -56,6 +56,12 @@ export function useEditorEdits(
     pushHistory();
     c.pickup_zone_px = undefined; // omitted -> server defaults it to the whole span
   }
+  function clearTurnPoint(id: string) {
+    const c = findCam(id);
+    if (!c?.turn_point_px) return;
+    pushHistory();
+    c.turn_point_px = undefined;
+  }
   function renameCam(c: Cam, ev: Event) {
     const el = ev.target as HTMLInputElement;
     const v = el.value.trim();
@@ -141,7 +147,7 @@ export function useEditorEdits(
 
   return {
     setStart, reversePath, removeVertex, removeCamera, confirmSpan,
-    clearZone, renameCam, setRole, setTableId, toggleClosed, editVertexCoord, clearPath, clearCameras,
+    clearZone, clearTurnPoint, renameCam, setRole, setTableId, toggleClosed, editVertexCoord, clearPath, clearCameras,
     onKey, onKeyUp,
   };
 }

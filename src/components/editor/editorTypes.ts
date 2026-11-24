@@ -9,6 +9,7 @@ export type Cam = {
   view_span_px?: Pt[];
   counting_point_px?: Pt;
   pickup_zone_px?: Pt[];
+  turn_point_px?: Pt;
   // WI-12 (D-8b): true = span was auto-seeded by the editor and NOT yet confirmed by a human.
   // EDITOR-LOCAL ONLY. map-schema.md has no such field, so buildMapDoc() must never emit it;
   // a loaded map's spans are confirmed by definition (they passed the save gate once).
@@ -17,7 +18,7 @@ export type Cam = {
 export type Snapshot = { path: Pt[]; cameras: Cam[]; closed: boolean };
 export type Tool = "draw" | "edit" | "camera";
 // which on-track thing a canvas click in the camera sub-mode places
-export type PickMode = "span" | "count" | "zone";
+export type PickMode = "span" | "count" | "zone" | "turn";
 export type CameraAnchorS = {
   cam: Cam;
   span?: number[];

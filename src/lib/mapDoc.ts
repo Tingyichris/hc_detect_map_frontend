@@ -12,6 +12,7 @@ export type DocCam = {
   view_span_px?: Pt[];
   counting_point_px?: Pt;
   pickup_zone_px?: Pt[];
+  turn_point_px?: Pt;
 };
 
 export type BuildMapDocInput = {
@@ -64,6 +65,7 @@ export function buildMapDoc(input: BuildMapDocInput) {
       };
       if (cam.role === "table" && cam.table_id?.trim()) out.table_id = cam.table_id.trim();
       if (cam.pickup_zone_px?.length === 2) out.pickup_zone_px = cam.pickup_zone_px;
+      if (cam.turn_point_px) out.turn_point_px = cam.turn_point_px;
       return out;
     }),
   };

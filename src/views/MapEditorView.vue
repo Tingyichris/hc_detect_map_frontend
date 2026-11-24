@@ -39,7 +39,7 @@ const { onWheel, resetView } = ops;
 const { onDown, onMove, onUp, onLeave, onDblClick } = pointer;
 const {
   setStart, reversePath, removeVertex, removeCamera, confirmSpan,
-  clearZone, renameCam, setRole, setTableId, toggleClosed, editVertexCoord, clearPath, clearCameras,
+  clearZone, clearTurnPoint, renameCam, setRole, setTableId, toggleClosed, editVertexCoord, clearPath, clearCameras,
   onKey, onKeyUp,
 } = edits;
 const {
@@ -308,6 +308,11 @@ onUnmounted(() => {
                   placeholder="例如 T01"
                   @change="setTableId(selCamObj, $event)"/>
               </label>
+              <div class="turn-point-tools">
+                <button :class="{ on: pickMode === 'turn' }" @click="pickMode = 'turn'">設定轉彎點</button>
+                <button v-if="selCamObj.turn_point_px" @click="clearTurnPoint(selCamObj.id)">清除轉彎點</button>
+              </div>
+              <p v-if="pickMode === 'turn'" class="hint">請在這支鏡頭之後的軌道上點選轉彎點。</p>
             </template>
           </div>
           <p v-if="dupIds.size" class="warn">id 重複:{{ [...dupIds].join(", ") }}</p>
