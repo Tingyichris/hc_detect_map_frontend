@@ -91,6 +91,9 @@ export function useEditorPointer(s: EditorState, ops: TrackOps, history: EditorH
     }
     const cam = selCamObj.value;
     if (cam && pickOnSelectedCamera(cam, t)) return;
+    // Step 4 is for configuring existing cameras only.  Do not create a new
+    // camera when the operator clicks an empty part of the map.
+    if (guideStep.value === 4) return;
     pushHistory();
     const id = ops.nextCamId();
     cameras.value = [...cameras.value, { id, marker_px: ops.slideOnTrack(t.p) ?? t.p, role: "table" }];
