@@ -42,35 +42,23 @@ async function loadSnapshotAfterRequest(sourceId: string): Promise<Blob | null> 
   return null;
 }
 
-async function waitForFreshSnapshot(sourceId: string, previousUpdatedAt: string | null) {
-  const previous = previousUpdatedAt ? Date.parse(previousUpdatedAt) : 0;
-  for (let attempt = 0; attempt < 12; attempt += 1) {
-    const current = (await api.cameras()).find((item) => item.source_id === sourceId);
-    const updated = current?.snapshot_updated_at ? Date.parse(current.snapshot_updated_at) : 0;
-    if (updated > previous) return loadSnapshotAfterRequest(sourceId);
-    await new Promise((resolve) => setTimeout(resolve, 500));
-  }
-  return null;
-}
-
 async function loadCamera() {
   if (!selected.value) return;
   const sequence = ++loadSequence;
   const camera = active.value;
-  const previousSnapshotUpdatedAt = camera?.snapshot_updated_at ?? null;
   message.value = "載入中…";
   if (camera?.state === "online") {
     message.value = "正在向鏡頭要求快照…";
-    await api.requestCameraSnapshot(selected.value).catch(() => undefined);
+    await api.requestCameraSnapshot(selected.value).catch(() => {
+      message.value = "快照要求失敗，改讀取目前快照…";
+    });
   }
   // A failed request must never leave the previous camera's image or AOI on screen.
   releaseImage();
   imageZoom.value = 1;
   points.value = [];
   const [imageResult, aoiResult] = await Promise.allSettled([
-    camera?.state === "online"
-      ? waitForFreshSnapshot(selected.value, previousSnapshotUpdatedAt)
-      : Promise.resolve(null),
+    camera?.snapshot_url ? loadSnapshotAfterRequest(selected.value) : Promise.resolve(null),
     api.cameraAoi(selected.value),
   ]);
   if (sequence !== loadSequence) return;
