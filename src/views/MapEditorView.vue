@@ -152,6 +152,9 @@ onUnmounted(() => {
           :disabled="!currentStepReady"
           @click="goGuideStep(guideStep + 1)">
         下一步</button>
+        <span v-if="guideStep === 4 && !currentStepReady" class="step-help warn">
+          {{ steps[3]?.detail }}
+        </span>
         <details class="advanced"><summary>進階工具</summary><div class="advanced-menu">
           <label><input type="checkbox" :checked="closed" @change="toggleClosed" /> 封閉環</label>
           <label><input v-model="showDirection" type="checkbox" /> 顯示方向</label>
@@ -304,9 +307,9 @@ onUnmounted(() => {
                 <input
                   class="tid"
                   :class="{ need: !selCamObj.table_id }"
-                  :value="selCamObj.table_id ?? ''"
+                  v-model.trim="selCamObj.table_id"
                   placeholder="例如 T01"
-                  @change="setTableId(selCamObj, $event)"/>
+                  />
               </label>
               <div class="turn-point-tools">
                 <button :class="{ on: pickMode === 'turn' }" @click="pickMode = 'turn'">設定轉彎點</button>
