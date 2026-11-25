@@ -11,8 +11,11 @@ const imageUrl = ref("");
 const message = ref("");
 const imageZoom = ref(1);
 const active = computed(() => cameras.value.find((c) => c.source_id === selected.value));
-const onlineCount = computed(() => cameras.value.filter((c) => c.state === "online").length);
-const sortedCameras = computed(() => [...cameras.value].sort((a, b) => {
+const visibleCameras = computed(() => cameras.value.filter((c) =>
+  c.state === "online" || c.last_seen_age_s <= 300
+));
+const onlineCount = computed(() => visibleCameras.value.filter((c) => c.state === "online").length);
+const sortedCameras = computed(() => [...visibleCameras.value].sort((a, b) => {
   const onlineDiff = Number(b.state === "online") - Number(a.state === "online");
   return onlineDiff || a.source_id.localeCompare(b.source_id, undefined, { numeric: true });
 }));
@@ -79,7 +82,7 @@ async function loadCamera() {
 
 async function refreshCameras(selectFirst = false) {
   cameras.value = await api.cameras();
-  if (!cameras.value.length) {
+  if (!visibleCameras.value.length) {
     selected.value = "";
     loadSequence++;
     snapshotSequence++;
@@ -88,7 +91,7 @@ async function refreshCameras(selectFirst = false) {
     message.value = "尚未收到任何樹莓派 MQTT 註冊資訊";
     return;
   }
-  if (selectFirst || !cameras.value.some((c) => c.source_id === selected.value)) {
+  if (selectFirst || !visibleCameras.value.some((c) => c.source_id === selected.value)) {
     const preferred = sortedCameras.value.find((c) => c.state === "online" && c.snapshot_url)
       ?? sortedCameras.value.find((c) => c.state === "online")
       ?? sortedCameras.value[0];
@@ -151,8 +154,8 @@ onUnmounted(() => {
 
 <template>
   <div class="page">
-    <aside><div class="aside-title"><h2>鏡頭 AOI</h2><span>{{ onlineCount }}/{{ cameras.length }} 在線</span></div>
-      <p v-if="!cameras.length" class="no-cameras">等待樹莓派 MQTT 註冊…</p>
+    <aside><div class="aside-title"><h2>鏡頭 AOI</h2><span>{{ onlineCount }}/{{ visibleCameras.length }} 在線</span></div>
+      <p v-if="!visibleCameras.length" class="no-cameras">等待樹莓派 MQTT 註冊…</p>
       <button v-for="c in sortedCameras" :key="c.source_id"
         :class="{ active: selected === c.source_id, online: c.state === 'online', offline: c.state !== 'online' }"
         @click="selected = c.source_id">
