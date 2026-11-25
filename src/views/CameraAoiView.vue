@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { api, type CameraInfo } from "@/api/rest";
+import { connectLiveFeed, type LiveConnection } from "@/api/ws";
 
 type Pt = [number, number];
 const cameras = ref<CameraInfo[]>([]);
@@ -18,6 +19,7 @@ const sortedCameras = computed(() => [...cameras.value].sort((a, b) => {
 let loadSequence = 0;
 let snapshotSequence = 0;
 let cameraPoll: ReturnType<typeof setInterval> | null = null;
+let liveConnection: LiveConnection | null = null;
 
 function releaseImage() {
   if (imageUrl.value) URL.revokeObjectURL(imageUrl.value);
@@ -40,10 +42,22 @@ async function loadSnapshotAfterRequest(sourceId: string): Promise<Blob | null> 
   return null;
 }
 
+async function waitForFreshSnapshot(sourceId: string, previousUpdatedAt: string | null) {
+  const previous = previousUpdatedAt ? Date.parse(previousUpdatedAt) : 0;
+  for (let attempt = 0; attempt < 12; attempt += 1) {
+    const current = (await api.cameras()).find((item) => item.source_id === sourceId);
+    const updated = current?.snapshot_updated_at ? Date.parse(current.snapshot_updated_at) : 0;
+    if (updated > previous) return loadSnapshotAfterRequest(sourceId);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  return null;
+}
+
 async function loadCamera() {
   if (!selected.value) return;
   const sequence = ++loadSequence;
   const camera = active.value;
+  const previousSnapshotUpdatedAt = camera?.snapshot_updated_at ?? null;
   message.value = "載入中…";
   if (camera?.state === "online") {
     message.value = "正在向鏡頭要求快照…";
@@ -55,7 +69,7 @@ async function loadCamera() {
   points.value = [];
   const [imageResult, aoiResult] = await Promise.allSettled([
     camera?.state === "online"
-      ? loadSnapshotAfterRequest(selected.value)
+      ? waitForFreshSnapshot(selected.value, previousSnapshotUpdatedAt)
       : Promise.resolve(null),
     api.cameraAoi(selected.value),
   ]);
@@ -123,6 +137,12 @@ async function save() {
 watch(selected, () => loadCamera().catch((e) => (message.value = String(e))));
 onMounted(async () => {
   await refreshCameras(true);
+  liveConnection = connectLiveFeed((event) => {
+    if (event.type !== "camera_status") return;
+    // The status event does not always contain pi_id. Reload the authoritative
+    // camera list immediately so source_id, state and snapshot metadata stay paired.
+    refreshCameras().catch(() => undefined);
+  });
   cameraPoll = setInterval(async () => {
     try {
       await refreshCameras();
@@ -135,6 +155,8 @@ onUnmounted(() => {
   loadSequence++;
   snapshotSequence++;
   if (cameraPoll) clearInterval(cameraPoll);
+  liveConnection?.disconnect();
+  liveConnection = null;
   releaseImage();
 });
 </script>
