@@ -314,19 +314,20 @@ h2,p {
 }
 .frame {
   position:relative;
-  display:grid;
+  display:inline-block;
+  line-height:0;
   max-width:100%;
   max-height:100%;
   transform-origin:top center;
 }
 .frame img {
-  grid-area:1/1;
+  display:block;
   max-width:100%;
   max-height:100%;
-  display:block;
 }
 .frame svg {
-  grid-area:1/1;
+  position:absolute;
+  inset:0;
   width:100%;
   height:100%;
   cursor:crosshair;
