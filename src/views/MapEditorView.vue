@@ -216,8 +216,6 @@ onUnmounted(() => {
           :canvas-height="floorplanHeight"
           :point-scale="pointScale"
           :speed-mm-per-second="beltSpeedMmS"
-          :real-track-length-cm="434"
-          :real-track-width-cm="40"
           linear-path
           :coverage="coverageOn"
           :view="view"
