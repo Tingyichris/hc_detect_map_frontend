@@ -6,6 +6,7 @@ export type Cam = {
   marker_px: Pt;
   role: string;
   table_id?: string;
+  t_id?: number;
   view_span_px?: Pt[];
   counting_point_px?: Pt;
   pickup_zone_px?: Pt[];

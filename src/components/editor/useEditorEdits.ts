@@ -76,12 +76,15 @@ export function useEditorEdits(
   function setRole(c: Cam, ev: Event) {
     pushHistory();
     c.role = (ev.target as HTMLSelectElement).value;
-    if (c.role !== "table") c.table_id = undefined; // source never carries a table_id
+    if (c.role !== "table") {
+      c.table_id = undefined;
+      c.t_id = undefined;
+    }
   }
-  function setTableId(c: Cam, ev: Event) {
-    const v = (ev.target as HTMLInputElement).value.trim();
+  function setTableId(c: Cam, code: string, id?: number) {
     pushHistory();
-    c.table_id = v || undefined;
+    c.table_id = code || undefined;
+    c.t_id = id;
   }
   function toggleClosed(ev: Event) {
     const anchors = ops.captureCameraAnchors();

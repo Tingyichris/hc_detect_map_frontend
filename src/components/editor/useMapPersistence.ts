@@ -145,6 +145,7 @@ export function useMapPersistence(s: EditorState, ops: TrackOps, history: Editor
         source_id: typeof rec.source_id === "string" ? rec.source_id : undefined,
         role: String(rec.role ?? "table"),
         table_id: typeof rec.table_id === "string" ? rec.table_id : undefined,
+        t_id: typeof rec.t_id === "number" ? rec.t_id : undefined,
         marker_px: (rec.marker_px as Pt) ?? (rec.counting_point_px as Pt) ?? [0, 0],
         view_span_px: pair(rec.view_span_px),
         counting_point_px: one(rec.counting_point_px),

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import MapLibraryPanel from "./MapLibraryPanel.vue";
-import { api } from "@/api/rest";
+import { api, type TableSeat } from "@/api/rest";
 import { createEditorState } from "@/components/editor/editorState";
 import { ROLES } from "@/components/editor/editorTypes";
 import { TRACK_HIT_PX } from "@/lib/validate";
@@ -51,6 +51,15 @@ const {
 
 const MapCanvas = defineAsyncComponent(() => import("@/components/MapCanvas.vue"));
 let cameraSourcesLoaded = false;
+const tableSeats = ref<TableSeat[]>([]);
+const seatsUnavailable = ref(false);
+
+function bindTable(event: Event) {
+  const camera = selCamObj.value;
+  if (!camera) return;
+  const code = (event.target as HTMLSelectElement).value;
+  setTableId(camera, code, tableSeats.value.find(seat => seat.code === code)?.id);
+}
 
 async function removeMap(map: { map_id?: string; map_name?: string; active: boolean }) {
   if (map.active || !confirm(`刪除「${map.map_name || "既有地圖"}」？`)) return;
@@ -66,6 +75,15 @@ async function showEditor() {
   editing.value = true;
   await nextTick();
   resetView();
+  seatsUnavailable.value = false;
+  tableSeats.value = [];
+  api.tableSeats().then(rows => {
+    tableSeats.value = rows;
+    for (const camera of cameras.value) {
+      if (camera.role !== "table" || camera.t_id !== undefined) continue;
+      camera.t_id = rows.find(seat => seat.code === camera.table_id)?.id;
+    }
+  }).catch(() => { seatsUnavailable.value = true; });
   if (!cameraSourcesLoaded) {
     api.cameras().then((rows) => {
       cameraSources.value = rows;
@@ -331,13 +349,16 @@ onUnmounted(() => {
                 </select>
               </label>
               <label v-if="selCamObj.role === 'table'">桌號
-                <input
-                  class="tid"
-                  :class="{ need: !selCamObj.table_id }"
-                  v-model.trim="selCamObj.table_id"
-                  placeholder="例如 T01"
-                  />
+                <select :value="selCamObj.table_id ?? ''" @change="bindTable">
+                  <option value="">選擇桌位</option>
+                  <option v-if="selCamObj.table_id && !tableSeats.some(seat => seat.code === selCamObj?.table_id)"
+                    :value="selCamObj.table_id">{{ selCamObj.table_id }}（既有桌號）</option>
+                  <option v-for="seat in tableSeats" :key="seat.id" :value="seat.code">
+                    {{ seat.code }}{{ seat.name === seat.code ? "" : " · " + seat.name }}
+                  </option>
+                </select>
               </label>
+              <p v-if="selCamObj.role === 'table' && seatsUnavailable" class="warn">無法載入桌位，已保留既有設定。</p>
               <div class="turn-point-tools">
                 <button :class="{ on: pickMode === 'turn' }" @click="pickMode = 'turn'">設定轉彎點</button>
                 <button v-if="selCamObj.turn_point_px" @click="clearTurnPoint(selCamObj.id)">清除轉彎點</button>
