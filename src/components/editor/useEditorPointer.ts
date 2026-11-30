@@ -142,10 +142,6 @@ export function useEditorPointer(s: EditorState, ops: TrackOps, history: EditorH
     if (tool.value === "camera") return cameraDown(t, r);
     if (tool.value === "edit") return editDown(t, r);
     // draw tool
-    if (path.value.length >= 3 && dist(t.p, path.value[0]) < HIT_PX * 2 * t.k) {
-      finishDraw();
-      return;
-    }
     pushHistory();
     path.value = [...path.value, t.p];
     selVertex.value = path.value.length - 1;
@@ -258,7 +254,7 @@ export function useEditorPointer(s: EditorState, ops: TrackOps, history: EditorH
     if (tool.value === "draw" && path.value.length >= 3) finishDraw();
   }
   function finishDraw() {
-    closed.value = true;
+    if (path.value.length < (closed.value ? 3 : 2)) return;
     tool.value = "edit";
     rubber.value = null;
     snapClose.value = false;

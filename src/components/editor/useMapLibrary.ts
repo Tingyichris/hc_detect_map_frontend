@@ -7,7 +7,7 @@ const newId = () => Array.from(crypto.getRandomValues(new Uint32Array(4)),
 const blankTrack = (name: string): EditorTrackDoc => ({
   id: newId(),
   name,
-  track: { path_px: [], closed: true },
+  track: { path_px: [], closed: false },
   cameras: [],
 });
 

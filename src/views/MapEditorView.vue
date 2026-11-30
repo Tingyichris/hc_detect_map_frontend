@@ -137,8 +137,9 @@ onUnmounted(() => {
         <option v-for="track in tracks" :key="track.id" :value="track.id">{{ track.name }}</option>
       </select>
     </label>
-    <button type="button" @click="io.addTrack">＋ 新增軌道</button>
+    <button type="button" @click="io.addTrack">＋ 新增獨立軌道</button>
     <button v-if="loadedVersion" type="button" :disabled="tracks.length > 1" @click="activateLoadedMap">啟用此版</button>
+    <button type="button" class="save-map" @click="save">儲存</button>
   </div>
   <div v-if="editing" class="editor">
     <section
@@ -188,9 +189,10 @@ onUnmounted(() => {
       <template v-else-if="guideStep === 2">
         <div class="tools">
         <button :class="{ on: tool === 'draw' }" @click="tool = 'draw'">新增路徑點</button>
-        <button :class="{ on: tool === 'edit' }" @click="tool = 'edit'">移動／編輯路徑</button>
+        <button v-if="tool === 'draw'" :disabled="path.length < (closed ? 3 : 2)" @click="pointer.finishDraw">生成線段</button>
+        <button v-else :class="{ on: tool === 'edit' }" @click="tool = 'edit'">移動／編輯路徑</button>
         </div>
-        <span class="step-help">新增點與移動點是兩個獨立模式；新增完成後切到「移動／編輯路徑」。</span>
+        <span class="step-help">點好位置後按「生成線段」。</span>
       </template>
       <template v-else-if="guideStep === 3">
       <button class="primary" @click="tool = 'camera'">在地圖上放置鏡頭</button>
@@ -198,8 +200,7 @@ onUnmounted(() => {
       </template>
       <template v-else-if="guideStep === 4"><span class="step-help">逐台填寫桌號；視野會自動連接到下一台鏡頭。</span></template>
       <template v-else>
-      <button class="primary" :disabled="!!blocking" @click="save">儲存並建立地圖版本</button>
-      <span class="step-help">確認右側項目全部完成後再儲存。</span>
+      <span class="step-help">請用右上角「儲存」。</span>
       </template>
 
       <div class="toolbar-end">
@@ -245,6 +246,7 @@ onUnmounted(() => {
           ref="mapRef"
           :image-url="imageUrl"
           :path="canvasPath"
+          :other-tracks="tracks.filter(track => track.id !== trackId).map(track => track.track)"
           :control-path="path"
           :closed="closed"
           :cameras="cameras"
@@ -447,7 +449,7 @@ onUnmounted(() => {
 
         <template v-else>
           <h4>{{ blocking ? "還有項目未完成" : "地圖已可儲存" }}</h4>
-          <p class="hint">{{ blocking ?? "按上方按鈕建立新的地圖版本。" }}</p>
+          <p class="hint">{{ blocking ?? "可按右上角「儲存」。" }}</p>
         </template>
       </aside>
     </div>

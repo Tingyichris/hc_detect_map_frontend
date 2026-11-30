@@ -17,6 +17,7 @@ export type CanvasCamera = {
 export type CanvasPlate = { gid: string; s: number; class: string; color?: string; status: string };
 
 export interface MapCanvasProps {
+  otherTracks?: Array<{ path_px: Pt[]; closed: boolean }>;
   imageUrl: string | null;
   path: Pt[];
   controlPath?: Pt[];

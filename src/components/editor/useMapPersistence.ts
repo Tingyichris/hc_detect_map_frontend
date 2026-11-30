@@ -302,8 +302,14 @@ export function useMapPersistence(s: EditorState, ops: TrackOps, history: Editor
   }
 
   async function save() {
+    if (tool.value === "draw") {
+      alert("請先生成線段。");
+      return;
+    }
     ops.syncSpansBetweenCameras();
-    const block = blockingMessage(valInput.value);
+    const extraTrack = library.tracks.value[0]?.id !== library.trackId.value;
+    const drawingOnly = extraTrack && !closed.value && path.value.length === 2 && !cameras.value.length;
+    const block = drawingOnly ? null : blockingMessage(valInput.value);
     if (block) {
       alert(block);
       return;
@@ -316,6 +322,10 @@ export function useMapPersistence(s: EditorState, ops: TrackOps, history: Editor
       return;
     }
     const primary = tracks[0];
+    if (primary.track.path_px.length < 3) {
+      alert("主軌道至少需要 3 個點。");
+      return;
+    }
     const doc = {
       ...currentDocument(), track: primary.track, cameras: primary.cameras, _editor: primary._editor,
       map_id: library.mapId.value,
@@ -336,7 +346,7 @@ export function useMapPersistence(s: EditorState, ops: TrackOps, history: Editor
       return;
     }
     if (active) {
-      alert("已儲存並通知即時追蹤更新。");
+      alert(tracks.length > 1 ? "已儲存所有軌道。即時追蹤仍使用主軌道。" : "已儲存。");
       return;
     }
     if (tracks.length > 1) {

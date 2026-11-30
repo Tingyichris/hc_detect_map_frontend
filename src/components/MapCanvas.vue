@@ -9,7 +9,6 @@ import {
   drawDirection,
   drawHoverSegment,
   drawPlates,
-  drawRubberBand,
   drawSegmentLengths,
   drawTrack,
   drawVertices,
@@ -86,12 +85,21 @@ function drawStatic(ctx: CanvasRenderingContext2D, c: HTMLCanvasElement, scale: 
     const world = worldSize();
     ctx.drawImage(img.value, 0, 0, world.width, world.height);
   }
-  drawControlPolygon(ctx, props, controls, scale);
-  if (hasTrack) drawTrack(ctx, g, scale);
+  for (const track of props.otherTracks ?? []) {
+    if (track.path_px.length < 2) continue;
+    const geometry = new TrackGeometry(track.path_px, track.closed);
+    ctx.save();
+    ctx.globalAlpha = 0.45;
+    drawTrack(ctx, geometry, scale);
+    ctx.restore();
+  }
+  if (!props.drawing) {
+    drawControlPolygon(ctx, props, controls, scale);
+    if (hasTrack) drawTrack(ctx, g, scale);
+  }
   if (props.coverage && hasTrack) drawCoverage(ctx, g, props.cameras, scale);
   if (props.showDirection && hasTrack) drawDirection(ctx, g, scale);
   if (props.showSegmentLengths && hasTrack && props.cameras.length > 1) drawSegmentLengths(ctx, g, props, scale);
-  drawRubberBand(ctx, props, controls, scale);
   if (hasTrack) drawCameraSpans(ctx, g, props, scale);
   drawCameras(ctx, props, scale);
 }
@@ -207,6 +215,7 @@ onMounted(() => {
       props.showDirection,
       props.drawing,
       props.rubber,
+      props.otherTracks,
       props.snapClose,
       props.coverage,
       props.showSegmentLengths,
