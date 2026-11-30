@@ -1,4 +1,5 @@
 const BASE = import.meta.env.VITE_API_BASE ?? "/api";
+export type PlateSetting = { name: string; price: number; color: string; label?: string | null };
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(BASE + path, {
@@ -134,7 +135,9 @@ export const api = {
     req(`/cameras/aoi?source_id=${encodeURIComponent(sourceId)}`, {
     method: "PUT", body: JSON.stringify({ points }),
   }),
-  plateClasses: () => req<Array<{ name: string; price: number; color: string }>>("/plate-classes"),
+  plateClasses: () => req<PlateSetting[]>("/plate-classes"),
+  savePlateClasses: (items: PlateSetting[]) =>
+    req<{ count: number }>("/plate-classes", { method: "PUT", body: JSON.stringify(items) }),
   sessions: (status = "open") => req<Array<Record<string, unknown>>>(`/sessions?status=${status}`),
   session: (id: number) => req<TableSessionDetail>(`/sessions/${id}`),
   openSession: (t: string) => req(`/sessions/${t}/open`, { method: "POST" }),

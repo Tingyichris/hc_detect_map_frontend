@@ -5,16 +5,17 @@ import hcLogo from "./hc-logo.png";
 
 <template>
   <div class="shell">
-    <header>
+    <aside class="navigation">
       <div class="brand"><img class="brand-mark" :src="hcLogo" alt="HC" /><strong>盤況中心</strong></div>
       <nav aria-label="主要功能">
-        <RouterLink to="/dashboard">即時監控</RouterLink>
-        <RouterLink to="/tables">桌位瀏覽</RouterLink>
-        <RouterLink to="/editor">地圖設定</RouterLink>
-        <RouterLink to="/review">事件覆核</RouterLink>
-        <RouterLink to="/camera-aoi">鏡頭 AOI</RouterLink>
+        <RouterLink to="/dashboard">總覽</RouterLink>
+        <RouterLink to="/plates">盤子設定</RouterLink>
+        <RouterLink to="/tables">桌位設定</RouterLink>
+        <RouterLink to="/editor">地圖編輯</RouterLink>
+        <RouterLink to="/camera-aoi">鏡頭編輯</RouterLink>
+        <RouterLink class="secondary-link" to="/review">事件覆核</RouterLink>
       </nav>
-    </header>
+    </aside>
     <main><RouterView /></main>
   </div>
 </template>
@@ -24,41 +25,38 @@ import hcLogo from "./hc-logo.png";
 :root { color-scheme: light; font-family: Inter, system-ui, "Noto Sans TC", sans-serif; }
 body { margin: 0; background: #f4f7f6; color: #24312e; }
 button, input, select { font: inherit; }
-.shell { display: flex; flex-direction: column; height: 100vh; }
-header {
-  height: 68px;
-  flex: none;
+.shell { display: flex; height: 100vh; }
+.navigation {
+  width: 200px;
+  flex: 0 0 200px;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 28px;
-  background: #fff;
-  border-bottom: 1px solid #dfe8e5;
+  flex-direction: column;
+  gap: 24px;
+  padding: 20px 12px;
+  background: #202a29;
+  border-right: 1px solid #34423f;
 }
-.brand { display: flex; align-items: center; gap: 10px; font-size: 18px; color: #183c34; }
+.brand { display: flex; align-items: center; gap: 10px; font-size: 18px; color: #fff; }
 .brand-mark {
   display: block;
   width: 54px;
   height: 34px;
   object-fit: contain;
+  background: #fff;
+  border-radius: 5px;
 }
-nav { display: flex; gap: 6px; align-items: center; }
-nav a { padding: 9px 14px; border-radius: 9px; color: #66736f; text-decoration: none; font-size: 14px; }
-nav a:hover { background: #f1f6f4; color: #254d43; }
-nav a.router-link-active { background: #e2f3ee; color: #126b58; font-weight: 700; }
-main { flex: 1; min-height: 0; overflow: auto; padding: 18px 22px; }
+nav { display: flex; gap: 5px; flex-direction: column; }
+nav a { padding: 10px 14px; border-radius: 6px; color: #dce7e3; text-decoration: none; font-size: 14px; }
+nav a:hover { background: #31423e; }
+nav a.router-link-active { background: #d46a32; color: #151c1b; font-weight: 700; }
+.secondary-link { margin-top: 14px; border-top: 1px solid #50605c; }
+.shell > main { flex: 1; min-width: 0; min-height: 0; overflow: auto; padding: 18px 22px; }
 @media (max-width: 700px) {
-  header {
-    padding: 0 14px;
-  }
-  .brand strong {
-    display: none;
-  }
-  nav a {
-    padding: 8px 9px;
-  }
-  main {
-    padding: 14px;
-  }
+  .shell { flex-direction: column; }
+  .navigation { width: auto; flex: none; gap: 8px; padding: 10px; }
+  nav { flex-direction: row; overflow-x: auto; }
+  nav a { padding: 7px 9px; white-space: nowrap; }
+  .secondary-link { margin-top: 0; border-top: 0; }
+  .shell > main { padding: 12px; }
 }
 </style>
