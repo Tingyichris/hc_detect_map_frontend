@@ -2,6 +2,8 @@ import { authorization, expireSession } from "./session";
 
 const BASE = import.meta.env.VITE_API_BASE ?? "/api";
 export type PlateSetting = { name: string; price: number; color: string; label?: string | null };
+export type Staff = { id: number; username: string; nickname: string; permission: number; freeze: boolean };
+export type StaffChanges = Pick<Staff, "nickname" | "permission" | "freeze"> & { password?: string };
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(BASE + path, {
@@ -113,6 +115,12 @@ export const api = {
   login: (username: string, password: string) =>
     req<{ token: string }>("/auth/login", { method: "POST", body: JSON.stringify({ username, password }) }),
   logout: () => req("/auth/logout", { method: "POST" }),
+  me: () => req<Staff>("/auth/me"),
+  staff: () => req<Staff[]>("/auth/users"),
+  addStaff: (data: StaffChanges & { username: string }) =>
+    req<Staff>("/auth/users", { method: "POST", body: JSON.stringify(data) }),
+  updateStaff: (id: number, data: StaffChanges) =>
+    req<Staff>(`/auth/users/${id}`, { method: "PUT", body: JSON.stringify(data) }),
   currentMap: () => req<TrackMapDoc>("/maps/current"),
   floorplanFileUrl: (id: string) => `${BASE}/floorplans/${encodeURIComponent(id)}/file`,
   uploadFloorplan: (file: File, width: number, height: number) => {

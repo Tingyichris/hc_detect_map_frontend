@@ -1,11 +1,31 @@
 <script setup lang="ts">
 import { RouterLink, RouterView, useRoute, useRouter } from "vue-router";
+import { ref, watch } from "vue";
 import hcLogo from "./hc-logo.png";
 import { api } from "./api/rest";
 import { setSession } from "./api/session";
 
 const route = useRoute();
 const router = useRouter();
+const collapsed = ref(localStorage.getItem("hcdmap-sidebar") === "collapsed");
+const manager = ref(false);
+const links = [
+  ["/dashboard", "總覽", "總"], ["/orders", "訂單設定", "單"], ["/plates", "盤子設定", "盤"],
+  ["/tables", "桌位設定", "桌"], ["/editor", "地圖編輯", "圖"],
+  ["/camera-aoi", "鏡頭編輯", "鏡"], ["/review", "事件覆核", "核"], ["/staff", "人員管理", "人"],
+];
+watch(collapsed, value => localStorage.setItem("hcdmap-sidebar", value ? "collapsed" : "expanded"));
+watch(() => route.path === "/login", async (login, _, onCleanup) => {
+  let current = true;
+  onCleanup(() => { current = false; });
+  manager.value = false;
+  if (!login) {
+    try {
+      const user = await api.me();
+      if (current) manager.value = user.permission === 1;
+    } catch { /* Session expiry is handled by the API client. */ }
+  }
+}, { immediate: true });
 async function logout() {
   try { await api.logout(); } catch { /* Clear the local credential even if the server is unavailable. */ }
   setSession();
@@ -15,18 +35,20 @@ async function logout() {
 
 <template>
   <div class="shell">
-    <aside v-if="route.path !== '/login'" class="navigation">
-      <div class="brand"><img class="brand-mark" :src="hcLogo" alt="HC" /><strong>盤況中心</strong></div>
-      <nav aria-label="主要功能">
-        <RouterLink to="/dashboard">總覽</RouterLink>
-        <RouterLink to="/orders">訂單設定</RouterLink>
-        <RouterLink to="/plates">盤子設定</RouterLink>
-        <RouterLink to="/tables">桌位設定</RouterLink>
-        <RouterLink to="/editor">地圖編輯</RouterLink>
-        <RouterLink to="/camera-aoi">鏡頭編輯</RouterLink>
-        <RouterLink class="secondary-link" to="/review">事件覆核</RouterLink>
+    <aside v-if="route.path !== '/login'" class="navigation" :class="{ collapsed }">
+      <div class="brand"><img class="brand-mark" :src="hcLogo" alt="HC" /><strong v-if="!collapsed">盤況中心</strong></div>
+      <button class="collapse" type="button" :aria-expanded="!collapsed" aria-controls="main-nav"
+        :aria-label="collapsed ? '展開選單' : '收合選單'" @click="collapsed = !collapsed">
+        {{ collapsed ? "»" : "« 收合選單" }}
+      </button>
+      <nav id="main-nav" aria-label="主要功能">
+        <template v-for="[path, label, icon] in links" :key="path">
+          <RouterLink v-if="path !== '/staff' || manager" :to="path" :title="label" :aria-label="label">
+            {{ collapsed ? icon : label }}
+          </RouterLink>
+        </template>
       </nav>
-      <button type="button" class="logout" @click="logout">登出</button>
+      <button type="button" class="logout" aria-label="登出" @click="logout">{{ collapsed ? "出" : "登出" }}</button>
     </aside>
     <main><RouterView /></main>
   </div>
@@ -61,7 +83,10 @@ nav { display: flex; gap: 5px; flex-direction: column; }
 nav a { padding: 10px 14px; border-radius: 6px; color: #dce7e3; text-decoration: none; font-size: 14px; }
 nav a:hover { background: #31423e; }
 nav a.router-link-active { background: #d46a32; color: #151c1b; font-weight: 700; }
-.secondary-link { margin-top: 14px; border-top: 1px solid #50605c; }
+.navigation.collapsed { width: 68px; flex-basis: 68px; }
+.collapsed .brand-mark { width: 40px; }
+.collapsed nav a { padding-inline: 0; text-align: center; }
+.collapse { border: 1px solid #50605c; border-radius: 6px; padding: 5px; background: transparent; color: white; cursor: pointer; }
 .logout { margin-top: auto; border: 1px solid #50605c; border-radius: 6px; padding: 7px; background: transparent; color: white; cursor: pointer; }
 .shell > main { flex: 1; min-width: 0; min-height: 0; overflow: auto; padding: 18px 22px; }
 @media (max-width: 700px) {
@@ -69,7 +94,8 @@ nav a.router-link-active { background: #d46a32; color: #151c1b; font-weight: 700
   .navigation { width: auto; flex: none; gap: 8px; padding: 10px; }
   nav { flex-direction: row; overflow-x: auto; }
   nav a { padding: 7px 9px; white-space: nowrap; }
-  .secondary-link { margin-top: 0; border-top: 0; }
+  .navigation.collapsed { width: auto; flex-basis: auto; }
+  .collapsed nav a { padding-inline: 9px; }
   .shell > main { padding: 12px; }
 }
 </style>
