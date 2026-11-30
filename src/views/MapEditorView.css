@@ -1,3 +1,22 @@
+.editor-library-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  border: 1px solid #dfe8e5;
+  border-radius: 10px;
+  background: #fff;
+}
+.editor-library-bar label { display: inline-flex; align-items: center; gap: 8px; }
+.editor-library-bar :is(button, input, select) {
+  padding: 6px 9px;
+  border: 1px solid #cedbd7;
+  border-radius: 7px;
+  color: #20574b;
+  background: #fff;
+}
 .guide {
   margin-bottom: 14px;
   padding: 18px 20px;

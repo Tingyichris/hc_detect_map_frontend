@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from "vue";
+import { nextTick, onMounted, onUnmounted, ref } from "vue";
+import MapLibraryPanel from "./MapLibraryPanel.vue";
 import MapCanvas from "@/components/MapCanvas.vue";
 import { api } from "@/api/rest";
 import { createEditorState } from "@/components/editor/editorState";
@@ -26,7 +27,8 @@ const ops = useTrackOps(state);
 const pointer = useEditorPointer(state, ops, history);
 const edits = useEditorEdits(state, ops, history, pointer.finishDraw);
 const io = useMapPersistence(state, ops, history);
-const { mapName, tracks, trackId, activeTrack } = io.library;
+const { mapId, mapName, tracks, trackId, activeTrack } = io.library;
+const editing = ref(false);
 
 const {
   imageUrl, maps, selectedVersion, loadedVersion, path, tool, canvasPath, closed, floorplanWidth,
@@ -48,6 +50,28 @@ const {
   guideSteps, currentStepReady, goGuideStep,
 } = io;
 
+async function showEditor() {
+  editing.value = true;
+  await nextTick();
+  resetView();
+}
+
+async function openVersion(version: number) {
+  selectedVersion.value = version;
+  await loadSelectedMap();
+  if (loadedVersion.value === version) await showEditor();
+}
+
+async function startMap() {
+  const previousId = mapId.value;
+  io.newMap();
+  if (mapId.value !== previousId) await showEditor();
+}
+
+function onEditorKey(event: KeyboardEvent) {
+  if (editing.value) onKey(event);
+}
+
 // ------------------------------------------------------------------ left rail layout
 const leftScrollTop = ref(0);
 const guideRef = ref<HTMLElement | null>(null);
@@ -64,7 +88,7 @@ function scrollLeftRail(ev: WheelEvent) {
 }
 
 onMounted(() => {
-  window.addEventListener("keydown", onKey);
+  window.addEventListener("keydown", onEditorKey);
   window.addEventListener("keyup", onKeyUp);
   window.addEventListener("resize", resetView);
   loadCurrent();
@@ -75,7 +99,7 @@ onMounted(() => {
   measureLeftHeader();
 });
 onUnmounted(() => {
-  window.removeEventListener("keydown", onKey);
+  window.removeEventListener("keydown", onEditorKey);
   window.removeEventListener("keyup", onKeyUp);
   window.removeEventListener("resize", resetView);
   leftRailObserver?.disconnect();
@@ -83,7 +107,20 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="editor">
+  <MapLibraryPanel v-if="!editing" :maps="maps" @create="startMap" @open="openVersion" @refresh="refreshMaps" />
+  <div v-if="editing" class="editor-library-bar">
+    <button type="button" @click="editing = false">← 地圖列表</button>
+    <label>地圖名稱 <input v-model.trim="mapName" maxlength="80" /></label>
+    <label>軌道
+      <select :value="trackId" @change="io.selectTrack(($event.target as HTMLSelectElement).value)">
+        <option v-if="!tracks.length" value="">軌道 1</option>
+        <option v-for="track in tracks" :key="track.id" :value="track.id">{{ track.name }}</option>
+      </select>
+    </label>
+    <button type="button" @click="io.addTrack">＋ 新增軌道</button>
+    <button v-if="loadedVersion" type="button" :disabled="tracks.length > 1" @click="activateLoadedMap">啟用此版</button>
+  </div>
+  <div v-show="editing" class="editor">
     <section
       ref="guideRef"
       class="guide"
@@ -156,18 +193,9 @@ onUnmounted(() => {
         <span v-if="guideStep === 4 && !currentStepReady" class="step-help warn">
           {{ steps[3]?.detail }}
         </span>
-        <label>地圖 <input v-model.trim="mapName" maxlength="80" /></label>
-        <button type="button" @click="io.newMap">新增地圖</button>
-        <label>軌道
-          <select :value="trackId" @change="io.selectTrack(($event.target as HTMLSelectElement).value)">
-            <option v-if="!tracks.length" value="">軌道 1</option>
-            <option v-for="track in tracks" :key="track.id" :value="track.id">{{ track.name }}</option>
-          </select>
-        </label>
-        <input v-if="activeTrack" v-model.trim="activeTrack.name" aria-label="軌道名稱" maxlength="80" />
-        <button type="button" @click="io.addTrack">新增軌道</button>
-        <button type="button" :disabled="tracks.length < 2" @click="io.removeTrack">刪除軌道</button>
         <details class="advanced"><summary>進階工具</summary><div class="advanced-menu">
+          <label v-if="activeTrack">軌道名稱 <input v-model.trim="activeTrack.name" maxlength="80" /></label>
+          <button type="button" :disabled="tracks.length < 2" @click="io.removeTrack">刪除軌道</button>
           <label><input type="checkbox" :checked="closed" @change="toggleClosed" /> 封閉環</label>
           <label><input v-model="showDirection" type="checkbox" /> 顯示方向</label>
           <label><input v-model="hideIds" type="checkbox" /> 隱藏編號</label>
@@ -177,17 +205,6 @@ onUnmounted(() => {
           <button @click="resetView">符合視窗</button>
           <button v-if="guideStep === 2" @click="clearPath">清除軌道</button>
           <button v-if="guideStep >= 3" @click="clearCameras">清除鏡頭</button>
-          <select v-model.number="selectedVersion" class="version-select">
-          <option :value="null" disabled>選地圖版本</option>
-          <option
-            v-for="m in maps"
-            :key="m.version"
-            :value="m.version">
-          {{ m.map_name || "既有地圖" }} · v{{ m.version }}{{ m.active ? " (目前啟用)" : "" }}</option>
-          </select>
-          <button :disabled="!selectedVersion" @click="loadSelectedMap">載入版本</button>
-          <button :disabled="!loadedVersion || tracks.length > 1" @click="activateLoadedMap">啟用此版</button>
-          <button @click="refreshMaps">刷新</button>
         </div></details>
       </div>
     </div>
