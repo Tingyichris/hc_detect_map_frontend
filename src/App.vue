@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { RouterLink, RouterView } from "vue-router";
+import hcLogo from "./hc-logo.png";
 </script>
 
 <template>
   <div class="shell">
     <header>
-      <div class="brand"><span class="brand-mark">鮨</span><strong>盤況中心</strong></div>
+      <div class="brand"><img class="brand-mark" :src="hcLogo" alt="HC" /><strong>盤況中心</strong></div>
       <nav aria-label="主要功能">
         <RouterLink to="/dashboard">即時監控</RouterLink>
         <RouterLink to="/tables">桌位瀏覽</RouterLink>
@@ -36,13 +37,10 @@ header {
 }
 .brand { display: flex; align-items: center; gap: 10px; font-size: 18px; color: #183c34; }
 .brand-mark {
-  display: grid;
-  place-items: center;
-  width: 34px;
+  display: block;
+  width: 54px;
   height: 34px;
-  border-radius: 10px;
-  background: #e2f3ee;
-  color: #16745f;
+  object-fit: contain;
 }
 nav { display: flex; gap: 6px; align-items: center; }
 nav a { padding: 9px 14px; border-radius: 9px; color: #66736f; text-decoration: none; font-size: 14px; }
