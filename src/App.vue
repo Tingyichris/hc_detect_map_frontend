@@ -2,13 +2,14 @@
 import { RouterLink, RouterView, useRoute, useRouter } from "vue-router";
 import { ref, watch } from "vue";
 import hcLogo from "./hc-logo.png";
-import { api } from "./api/rest";
+import { api, type Staff } from "./api/rest";
 import { setSession } from "./api/session";
+import DashboardTopbar from "./components/DashboardTopbar.vue";
 
 const route = useRoute();
 const router = useRouter();
 const collapsed = ref(localStorage.getItem("hcdmap-sidebar") === "collapsed");
-const manager = ref(false);
+const user = ref<Staff | null>(null);
 const links = [
   ["/dashboard", "總覽", "總"], ["/orders", "訂單設定", "單"], ["/plates", "盤子設定", "盤"],
   ["/tables", "桌位設定", "桌"], ["/editor", "地圖編輯", "圖"],
@@ -18,11 +19,11 @@ watch(collapsed, value => localStorage.setItem("hcdmap-sidebar", value ? "collap
 watch(() => route.path === "/login", async (login, _, onCleanup) => {
   let current = true;
   onCleanup(() => { current = false; });
-  manager.value = false;
+  user.value = null;
   if (!login) {
     try {
-      const user = await api.me();
-      if (current) manager.value = user.permission === 1;
+      const account = await api.me();
+      if (current) user.value = account;
     } catch { /* Session expiry is handled by the API client. */ }
   }
 }, { immediate: true });
@@ -43,14 +44,16 @@ async function logout() {
       </button>
       <nav id="main-nav" aria-label="主要功能">
         <template v-for="[path, label, icon] in links" :key="path">
-          <RouterLink v-if="path !== '/staff' || manager" :to="path" :title="label" :aria-label="label">
+          <RouterLink v-if="path !== '/staff' || user?.permission === 1" :to="path" :title="label" :aria-label="label">
             {{ collapsed ? icon : label }}
           </RouterLink>
         </template>
       </nav>
-      <button type="button" class="logout" aria-label="登出" @click="logout">{{ collapsed ? "出" : "登出" }}</button>
     </aside>
-    <main><RouterView /></main>
+    <div class="workspace">
+      <DashboardTopbar :user="user" :login-page="route.path === '/login'" @logout="logout" />
+      <main><RouterView /></main>
+    </div>
   </div>
 </template>
 
@@ -87,8 +90,8 @@ nav a.router-link-active { background: #d46a32; color: #151c1b; font-weight: 700
 .collapsed .brand-mark { width: 40px; }
 .collapsed nav a { padding-inline: 0; text-align: center; }
 .collapse { border: 1px solid #50605c; border-radius: 6px; padding: 5px; background: transparent; color: white; cursor: pointer; }
-.logout { margin-top: auto; border: 1px solid #50605c; border-radius: 6px; padding: 7px; background: transparent; color: white; cursor: pointer; }
-.shell > main { flex: 1; min-width: 0; min-height: 0; overflow: auto; padding: 18px 22px; }
+.workspace { display: flex; flex: 1; min-width: 0; min-height: 0; flex-direction: column; }
+.workspace > main { flex: 1; min-width: 0; min-height: 0; overflow: auto; padding: 18px 22px; }
 @media (max-width: 700px) {
   .shell { flex-direction: column; }
   .navigation { width: auto; flex: none; gap: 8px; padding: 10px; }
@@ -96,6 +99,6 @@ nav a.router-link-active { background: #d46a32; color: #151c1b; font-weight: 700
   nav a { padding: 7px 9px; white-space: nowrap; }
   .navigation.collapsed { width: auto; flex-basis: auto; }
   .collapsed nav a { padding-inline: 9px; }
-  .shell > main { padding: 12px; }
+  .workspace > main { padding: 12px; }
 }
 </style>
