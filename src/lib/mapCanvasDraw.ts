@@ -251,7 +251,7 @@ export function drawSegmentLengths(ctx: Ctx, g: TrackGeometry, props: MapCanvasP
     const next = checkpoints[(i + 1) % checkpoints.length];
     const gap = g.forwardGap(current.s, next.s);
     if (gap <= 0) continue;
-    const distanceCm = gap * g.lengthPx;
+    const distanceCm = gap * g.lengthPx / 10;
     const speed = props.speedMmPerSecond;
     const travel = speed && speed > 0 ? ` · ${((distanceCm * 10) / speed).toFixed(1)} 秒` : "";
     const label = `${current.id} → ${next.id} · ${distanceCm.toFixed(1)} cm${travel}`;
