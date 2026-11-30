@@ -245,7 +245,6 @@ export function useMapPersistence(s: EditorState, ops: TrackOps, history: Editor
     { n: 2, label: "描繪軌道", done: steps.value[1].done, disabled: false },
     { n: 3, label: "放置鏡頭", done: steps.value[2].done, disabled: !steps.value[1].done },
     { n: 4, label: "設定鏡頭", done: steps.value[3].done, disabled: !steps.value[2].done },
-    { n: 5, label: "檢查並儲存", done: !blocking.value, disabled: !steps.value[3].done },
   ]);
   const currentStepReady = computed(() => {
     if (guideStep.value === 1) return true;

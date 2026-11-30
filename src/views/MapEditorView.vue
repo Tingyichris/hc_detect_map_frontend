@@ -45,7 +45,7 @@ const {
   onKey, onKeyUp,
 } = edits;
 const {
-  onFile, resizeFloorplan, refreshMaps, loadSelectedMap, save, steps, blocking,
+  onFile, resizeFloorplan, refreshMaps, loadSelectedMap, save, steps,
   guideSteps, currentStepReady, goGuideStep,
 } = io;
 
@@ -141,7 +141,7 @@ onUnmounted(() => {
       @wheel.prevent="scrollLeftRail">
       <div class="guide-head">
         <div><span>地圖設定精靈</span><strong>依照步驟完成設定</strong></div>
-        <small>第 {{ guideStep }} 步，共 5 步</small>
+        <small>第 {{ guideStep }} 步，共 {{ guideSteps.length }} 步</small>
       </div>
       <select
         class="guide-select"
@@ -191,14 +191,11 @@ onUnmounted(() => {
       <span class="step-help">沿輸送帶順序點選鏡頭所在位置。</span>
       </template>
       <template v-else-if="guideStep === 4"><span class="step-help">逐台填寫桌號；視野會自動連接到下一台鏡頭。</span></template>
-      <template v-else>
-      <span class="step-help">請用右上角「儲存」。</span>
-      </template>
 
       <div class="toolbar-end">
         <button v-if="guideStep > 1" @click="goGuideStep(guideStep - 1)">上一步</button>
         <button
-          v-if="guideStep < 5"
+          v-if="guideStep < guideSteps.length"
           class="primary"
           :disabled="!currentStepReady"
           @click="goGuideStep(guideStep + 1)">
@@ -277,19 +274,6 @@ onUnmounted(() => {
           <span><i class="sw red" /> 無 {{ pct(coverageStats.red) }}%</span>
           <span class="hint">依各鏡頭 view_span 弧段計算</span>
         </div>
-        <!-- WI-11 (D-7i): the save gate's judgments, shown continuously instead of only as an
-             alert at save time. Same source (lib/validate.ts), so it can never say "ready"
-             while 儲存 refuses. -->
-        <ol v-if="guideStep === 5" class="steps">
-          <li v-for="s in steps" :key="s.n" :class="{ ok: s.done }">
-            <span class="mark">{{ s.done ? "✓" : s.n }}</span>
-            <span class="body">
-              <b>{{ s.label }}</b>
-              <em>{{ s.detail }}</em>
-            </span>
-          </li>
-        </ol>
-
         <template v-if="guideStep === 1">
           <h4>先準備一張平面圖</h4>
           <p class="hint">按上方「選擇店內平面圖」。如果暫時沒有，也可以按下一步，之後再補。</p>
@@ -439,10 +423,6 @@ onUnmounted(() => {
           </div>
         </template>
 
-        <template v-else>
-          <h4>{{ blocking ? "還有項目未完成" : "地圖已可儲存" }}</h4>
-          <p class="hint">{{ blocking ?? "可按右上角「儲存」。" }}</p>
-        </template>
       </aside>
     </div>
   </div>
