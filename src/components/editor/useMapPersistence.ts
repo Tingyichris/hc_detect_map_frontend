@@ -1,6 +1,6 @@
 // Floor-plan upload, map load / save / activate, and the step-by-step save guide.
 import { computed } from "vue";
-import { api, type TrackMapDoc } from "@/api/rest";
+import { api, type EditorTrackDoc, type TrackMapDoc } from "@/api/rest";
 import { TrackGeometry, type Pt } from "@/lib/trackGeometry";
 import { onlySelfCovered } from "@/lib/coverage";
 import { buildMapDoc } from "@/lib/mapDoc";
@@ -9,6 +9,7 @@ import { simplifyPathForEditing } from "@/lib/trackShape";
 import type { EditorState } from "./editorState";
 import type { EditorHistory } from "./useEditorHistory";
 import type { TrackOps } from "./useTrackOps";
+import { useMapLibrary } from "./useMapLibrary";
 
 // WI-9: rest.ts throws `new Error(\`${status} ${body}\`)`; a network failure throws TypeError
 // with no status. Surface something specific either way — never a bare "失敗".
@@ -34,6 +35,7 @@ const one = (v: unknown): Pt | undefined =>
   Array.isArray(v) && v.length === 2 && typeof v[0] === "number" ? [v[0], v[1]] : undefined;
 
 export function useMapPersistence(s: EditorState, ops: TrackOps, history: EditorHistory) {
+  const library = useMapLibrary();
   const {
     imageUrl, floorplanId, maps, selectedVersion, loadedVersion, path, renderPath, closed, tool,
     floorplanWidth, floorplanHeight, beltSpeedMmS, pointScale, cameras, guideStep, selCam,
@@ -110,25 +112,32 @@ export function useMapPersistence(s: EditorState, ops: TrackOps, history: Editor
   }
 
   function applyMap(m: TrackMapDoc) {
-    if (!m?.track?.path_px?.length) return;
+    applyTrack(library.load(m), m.floorplan);
+    loadedVersion.value = m.version ?? null;
+    selectedVersion.value = loadedVersion.value;
+  }
+
+  function applyTrack(m: EditorTrackDoc, floorplan?: TrackMapDoc["floorplan"]) {
     const savedPath = m.track.path_px.map((p) => [p[0], p[1]] as Pt);
     const loadedClosed = m.track.closed ?? true;
     const editorPath = Array.isArray(m._editor?.author_path_px)
       ? m._editor.author_path_px.map((p) => [p[0], p[1]] as Pt)
       : null;
     closed.value = loadedClosed;
-    floorplanWidth.value = m.floorplan?.width_px || 1920;
-    floorplanHeight.value = m.floorplan?.height_px || 1080;
-    appliedFloorplanWidth = floorplanWidth.value;
-    appliedFloorplanHeight = floorplanHeight.value;
+    if (floorplan) {
+      floorplanWidth.value = floorplan.width_px || 1920;
+      floorplanHeight.value = floorplan.height_px || 1080;
+      appliedFloorplanWidth = floorplanWidth.value;
+      appliedFloorplanHeight = floorplanHeight.value;
+      floorplanId.value = floorplan.image_id || "fp_dev";
+      imageUrl.value = api.floorplanFileUrl(floorplanId.value);
+    }
     pointScale.value = m._editor?.point_scale ?? 1;
     beltSpeedMmS.value =
       typeof m.track.belt_speed_mm_s === "number" && m.track.belt_speed_mm_s > 0
         ? m.track.belt_speed_mm_s
         : undefined;
     path.value = editorPath?.length ? editorPath : simplifyPathForEditing(savedPath, loadedClosed);
-    floorplanId.value = m.floorplan?.image_id ?? "fp_dev";
-    imageUrl.value = api.floorplanFileUrl(floorplanId.value);
     cameras.value = (m.cameras ?? []).map((c, i) => {
       const rec = c as Record<string, unknown>;
       return {
@@ -147,8 +156,59 @@ export function useMapPersistence(s: EditorState, ops: TrackOps, history: Editor
       remapToEditorPath(savedPath, loadedClosed);
     }
     ops.syncSpansBetweenCameras();
-    loadedVersion.value = m.version ?? null;
-    selectedVersion.value = loadedVersion.value;
+    selCam.value = null;
+    tool.value = savedPath.length ? "edit" : "draw";
+    guideStep.value = imageUrl.value ? 2 : 1;
+    history.clearHistory();
+  }
+
+  function currentDocument() {
+    return buildMapDoc({
+      storeId: "store-001",
+      imageId: floorplanId.value,
+      width: floorplanWidth.value,
+      height: floorplanHeight.value,
+      path: renderPath.value,
+      closed: closed.value,
+      speedMmPerSecond: beltSpeedMmS.value,
+      cameras: cameras.value,
+      editor: { authorPath: path.value, pointScale: pointScale.value },
+    });
+  }
+
+  function rememberTrack() {
+    const { track, cameras, _editor } = currentDocument();
+    library.updateTrack({ track, cameras, _editor } as EditorTrackDoc);
+  }
+
+  function newMap() {
+    if ((path.value.length || loadedVersion.value) && !confirm("開啟新地圖？目前未儲存的修改會捨棄。")) return;
+    applyTrack(library.createMap(), { image_id: "fp_dev", width_px: 1920, height_px: 1080 });
+    imageUrl.value = "";
+    loadedVersion.value = selectedVersion.value = null;
+    ops.resetView();
+  }
+
+  function addTrack() {
+    rememberTrack();
+    applyTrack(library.addTrack());
+  }
+
+  function selectTrack(id: string) {
+    if (id === library.trackId.value) return;
+    const target = library.tracks.value.find((track) => track.id === id);
+    if (!target) return;
+    rememberTrack();
+    library.trackId.value = id;
+    applyTrack(target);
+  }
+
+  function removeTrack() {
+    if (library.tracks.value.length < 2 || !confirm("刪除此軌道及其鏡頭設定？")) return;
+    library.tracks.value = library.tracks.value.filter((track) => track.id !== library.trackId.value);
+    const first = library.tracks.value[0];
+    library.trackId.value = first.id;
+    applyTrack(first);
   }
 
   async function refreshMaps() {
@@ -249,17 +309,19 @@ export function useMapPersistence(s: EditorState, ops: TrackOps, history: Editor
       return;
     }
     if (!confirmWarnings()) return;
-    const doc = buildMapDoc({
-      storeId: "store-001",
-      imageId: floorplanId.value,
-      width: floorplanWidth.value,
-      height: floorplanHeight.value,
-      path: renderPath.value,
-      closed: closed.value,
-      speedMmPerSecond: beltSpeedMmS.value,
-      cameras: cameras.value,
-      editor: { authorPath: path.value, pointScale: pointScale.value },
-    });
+    rememberTrack();
+    const tracks = library.tracks.value;
+    if (tracks.some(({ track }) => track.path_px.length < (track.closed ? 3 : 2))) {
+      alert("有軌道尚未畫完，請完成或刪除後再儲存。");
+      return;
+    }
+    const primary = tracks[0];
+    const doc = {
+      ...currentDocument(), track: primary.track, cameras: primary.cameras, _editor: primary._editor,
+      map_id: library.mapId.value,
+      map_name: library.mapName.value.trim() || "未命名地圖",
+      tracks,
+    };
     // WI-9 (D-5): a failed POST used to reject silently — the operator saw nothing and could
     // not tell "saved" from "backend is down". Never leave the editor state changed on failure.
     let version: number;
@@ -270,6 +332,10 @@ export function useMapPersistence(s: EditorState, ops: TrackOps, history: Editor
       await refreshMaps();
     } catch (e) {
       alert(`儲存失敗,地圖沒有存進後端。你畫的內容仍在編輯器中,請修正後再試。\n\n原因:${errText(e)}`);
+      return;
+    }
+    if (tracks.length > 1) {
+      alert(`已儲存多軌地圖 v${version}。目前僅能啟用單軌地圖做即時追蹤。`);
       return;
     }
     if (!confirm(`已存為 v${version}。要立即啟用嗎?(會通知 fusion server 重載)`)) return;
@@ -286,6 +352,6 @@ export function useMapPersistence(s: EditorState, ops: TrackOps, history: Editor
 
   return {
     onFile, resizeFloorplan, loadCurrent, refreshMaps, loadSelectedMap, activateLoadedMap, save, steps, blocking,
-    guideSteps, currentStepReady, goGuideStep,
+    guideSteps, currentStepReady, goGuideStep, library, newMap, addTrack, selectTrack, removeTrack,
   };
 }

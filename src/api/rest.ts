@@ -47,6 +47,9 @@ export interface CameraInfo {
 export interface TrackMapDoc {
   version: number;
   store_id: string;
+  map_id?: string;
+  map_name?: string;
+  tracks?: EditorTrackDoc[];
   floorplan: { image_id: string; width_px: number; height_px: number };
   track: {
     path_px: [number, number][];
@@ -64,7 +67,13 @@ export interface MapSummary {
   version: number;
   active: boolean;
   author?: string | null;
+  map_id?: string;
+  map_name?: string;
 }
+export type EditorTrackDoc = Pick<TrackMapDoc, "track" | "cameras" | "_editor"> & {
+  id: string;
+  name: string;
+};
 export interface FloorplanUpload {
   id: string;
   url: string;

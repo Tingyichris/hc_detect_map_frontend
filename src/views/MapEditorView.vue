@@ -26,6 +26,7 @@ const ops = useTrackOps(state);
 const pointer = useEditorPointer(state, ops, history);
 const edits = useEditorEdits(state, ops, history, pointer.finishDraw);
 const io = useMapPersistence(state, ops, history);
+const { mapName, tracks, trackId, activeTrack } = io.library;
 
 const {
   imageUrl, maps, selectedVersion, loadedVersion, path, tool, canvasPath, closed, floorplanWidth,
@@ -155,6 +156,17 @@ onUnmounted(() => {
         <span v-if="guideStep === 4 && !currentStepReady" class="step-help warn">
           {{ steps[3]?.detail }}
         </span>
+        <label>地圖 <input v-model.trim="mapName" maxlength="80" /></label>
+        <button type="button" @click="io.newMap">新增地圖</button>
+        <label>軌道
+          <select :value="trackId" @change="io.selectTrack(($event.target as HTMLSelectElement).value)">
+            <option v-if="!tracks.length" value="">軌道 1</option>
+            <option v-for="track in tracks" :key="track.id" :value="track.id">{{ track.name }}</option>
+          </select>
+        </label>
+        <input v-if="activeTrack" v-model.trim="activeTrack.name" aria-label="軌道名稱" maxlength="80" />
+        <button type="button" @click="io.addTrack">新增軌道</button>
+        <button type="button" :disabled="tracks.length < 2" @click="io.removeTrack">刪除軌道</button>
         <details class="advanced"><summary>進階工具</summary><div class="advanced-menu">
           <label><input type="checkbox" :checked="closed" @change="toggleClosed" /> 封閉環</label>
           <label><input v-model="showDirection" type="checkbox" /> 顯示方向</label>
@@ -171,10 +183,10 @@ onUnmounted(() => {
             v-for="m in maps"
             :key="m.version"
             :value="m.version">
-          v{{ m.version }}{{ m.active ? " (目前啟用)" : "" }}</option>
+          {{ m.map_name || "既有地圖" }} · v{{ m.version }}{{ m.active ? " (目前啟用)" : "" }}</option>
           </select>
           <button :disabled="!selectedVersion" @click="loadSelectedMap">載入版本</button>
-          <button :disabled="!loadedVersion" @click="activateLoadedMap">啟用此版</button>
+          <button :disabled="!loadedVersion || tracks.length > 1" @click="activateLoadedMap">啟用此版</button>
           <button @click="refreshMaps">刷新</button>
         </div></details>
       </div>
