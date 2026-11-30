@@ -45,7 +45,6 @@ npm run typecheck
 
 - `MapEditorView.vue`: view-span / counting-point picking on the path; green/yellow/red
   coverage overlay; camera_id dropdown populated from `/api/cameras`.
-- `api/rest.ts`: real auth (currently sends `Authorization: Bearer dev`).
 - plate dot animation is snap-to-`s` per WS frame; interpolate between frames for smoothness.
 
 ## Conventions

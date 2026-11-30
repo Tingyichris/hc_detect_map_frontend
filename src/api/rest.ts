@@ -141,16 +141,10 @@ export const api = {
   activateMap: (v: number) => req(`/maps/${v}/activate`, { method: "POST" }),
   cameras: () => req<CameraInfo[]>("/cameras"),
   cameraSnapshot: (sourceId: string) => blob(`/cameras/snapshot?source_id=${encodeURIComponent(sourceId)}&t=${Date.now()}`),
-  requestCameraSnapshot: async (sourceId: string) => {
-    const res = await fetch(`${BASE}/cameras/snapshot/request?source_id=${encodeURIComponent(sourceId)}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer dev" },
-    });
-    if (!res.ok || res.status === 204) {
-      throw new Error(`${res.status} ${await res.text()}`);
-    }
-    return res.json() as Promise<unknown>;
-  },
+  requestCameraSnapshot: (sourceId: string) =>
+    req<{ status: string; source_id: string; request_id: string }>(
+      `/cameras/snapshot/request?source_id=${encodeURIComponent(sourceId)}`, { method: "POST" },
+    ),
   cameraAoi: (sourceId: string) =>
     req<{ source_id: string; points: number[][] }>(`/cameras/aoi?source_id=${encodeURIComponent(sourceId)}`),
   saveCameraAoi: (sourceId: string, points: number[][]) =>
