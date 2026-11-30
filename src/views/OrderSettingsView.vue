@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { api, type OrderSummary, type TableSessionDetail } from "@/api/rest";
 
 const open = ref<OrderSummary[]>([]);
 const closed = ref<OrderSummary[]>([]);
 const configured = ref<string[]>([]);
 const detail = ref<TableSessionDetail>();
-const history = ref(false);
+const props = defineProps<{ historyOnly: boolean }>();
+const history = computed(() => props.historyOnly);
 const busy = ref(false);
 const message = ref("");
 const ready = ref(false);
@@ -21,18 +22,31 @@ const tables = computed(() => [...new Set([
   .map(id => ({ id, order: open.value.find(row => row.table_id === id) })));
 
 async function refresh() {
-  const [active, past, map] = await Promise.all([
-    api.orderSummaries("open"), api.orderSummaries("closed"),
+  if (history.value) {
+    closed.value = await api.orderSummaries("closed");
+    ready.value = true;
+    return;
+  }
+  const [active, map] = await Promise.all([
+    api.orderSummaries("open"),
     api.currentMap().catch(error => {
       if (error instanceof Error && error.message.startsWith("404 ")) return null;
       throw error;
     }),
   ]);
   open.value = active;
-  closed.value = past;
   configured.value = (map?.cameras ?? []).flatMap(camera =>
     typeof camera.table_id === "string" && camera.table_id ? [camera.table_id] : []);
   ready.value = true;
+}
+
+function remove(order: OrderSummary) {
+  void run(async () => {
+    if (!confirm(`刪除歷史訂單 ${orderNo(order.id)}？`)) return;
+    await api.deleteOrder(order.id);
+    if (detail.value?.id === order.id) detail.value = undefined;
+    await refresh();
+  });
 }
 
 async function run(task: () => Promise<void>) {
@@ -59,15 +73,13 @@ function changeTable(id: string, order?: OrderSummary) {
     await refresh();
   });
 }
-onMounted(() => run(refresh));
+watch(history, () => { ready.value = false; detail.value = undefined; void run(refresh); }, { immediate: true });
 </script>
 
 <template>
   <section class="orders">
-    <h1>訂單設定</h1>
+    <h1>{{ history ? "訂單設定" : "桌位狀況" }}</h1>
     <div class="toolbar">
-      <button :aria-pressed="!history" @click="history = false">目前桌況</button>
-      <button :aria-pressed="history" @click="history = true">歷史訂單</button>
       <button :disabled="busy" @click="run(refresh)">重新整理</button>
       <span role="status">{{ message }}</span>
     </div>
@@ -88,7 +100,8 @@ onMounted(() => run(refresh));
             <th scope="row">{{ order.table_id }}</th><td>{{ orderNo(order.id) }}</td>
             <td>{{ time(order.opened_at) }}</td><td>{{ time(order.closed_at) }}</td>
             <td>{{ order.total_plates ?? "—" }}</td><td>{{ money.format(order.bill ?? 0) }}</td>
-            <td><button :disabled="busy" @click="run(async () => { detail = await api.session(order.id) })">紀錄</button></td>
+            <td><button :disabled="busy" @click="run(async () => { detail = await api.session(order.id) })">查看盤項</button>
+              <button :disabled="busy" @click="remove(order)">刪除</button></td>
           </tr>
           <tr v-if="!closed.length"><td colspan="7">尚無歷史訂單。</td></tr>
         </tbody>

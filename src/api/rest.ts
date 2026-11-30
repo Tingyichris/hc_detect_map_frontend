@@ -159,6 +159,7 @@ export const api = {
   sessions: (status = "open") => req<Array<Record<string, unknown>>>(`/sessions?status=${status}`),
   session: (id: number) => req<TableSessionDetail>(`/sessions/${id}`),
   orderSummaries: (status: "open" | "closed") => req<OrderSummary[]>(`/sessions?status=${status}`),
+  deleteOrder: (id: number) => req(`/sessions/${id}`, { method: "DELETE" }),
   openSession: (t: string) => req(`/sessions/${encodeURIComponent(t)}/open`, { method: "POST" }),
   closeSession: (t: string, expectedId?: number) =>
     req(`/sessions/${encodeURIComponent(t)}/close${expectedId === undefined ? "" : `?expected_id=${expectedId}`}`, { method: "POST" }),

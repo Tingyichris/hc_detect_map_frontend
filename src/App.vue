@@ -45,7 +45,13 @@ async function logout() {
       </button>
       <nav id="main-nav" aria-label="主要功能">
         <template v-for="[path, label, icon] in links" :key="path">
-          <RouterLink v-if="path !== '/staff' || user?.permission === 1" :to="path" :title="label" :aria-label="label">
+          <details v-if="path === '/tables' && !collapsed" :open="route.path.startsWith('/tables')">
+            <summary><SidebarIcon :name="icon" />{{ label }}</summary>
+            <RouterLink to="/tables">桌位資料</RouterLink>
+            <RouterLink to="/tables/status">桌位狀況</RouterLink>
+          </details>
+          <RouterLink v-else-if="path !== '/staff' || user?.permission === 1"
+            :to="path === '/tables' ? '/tables/status' : path" :title="label" :aria-label="label">
             <SidebarIcon :name="icon" />
             <span v-if="!collapsed">{{ label }}</span>
           </RouterLink>
@@ -87,6 +93,9 @@ button, input, select { font: inherit; }
 nav { display: flex; gap: 5px; flex-direction: column; }
 nav a { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 6px; color: #dce7e3; text-decoration: none; font-size: 14px; }
 nav a svg { flex: none; }
+nav summary { display: flex; gap: 10px; align-items: center; padding: 10px 14px; color: #dce7e3; cursor: pointer; }
+nav summary::after { content: "▾"; margin-left: auto; }
+nav details a { padding-left: 42px; }
 nav a:hover { background: #31423e; }
 nav a.router-link-active { background: #d46a32; color: #151c1b; font-weight: 700; }
 .navigation.collapsed { width: 68px; flex-basis: 68px; }
