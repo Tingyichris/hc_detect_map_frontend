@@ -4,14 +4,16 @@ import { TRACK_HIT_PX } from "@/lib/validate";
 import type { EditorState } from "./editorState";
 import type { EditorHistory } from "./useEditorHistory";
 import { hitEnd, type TrackOps } from "./useTrackOps";
-import { HIT_PX, dist, type Cam, type Drag } from "./editorTypes";
+import { HIT_PX, type Cam, type Drag } from "./editorTypes";
+import { useTrackDrawing } from "./useTrackDrawing";
 
 export function useEditorPointer(s: EditorState, ops: TrackOps, history: EditorHistory) {
   const {
-    path, cameras, closed, tool, guideStep, view, panHeld, selVertex, selCam, selCamObj, pickMode,
-    hoverVertex, hoverCam, hoverSeg, rubber, snapClose, trackMiss,
+    path, cameras, tool, guideStep, view, panHeld, selVertex, selCam, selCamObj, pickMode,
+    hoverVertex, hoverCam, hoverSeg, rubber, trackMiss,
   } = s;
   const { pushHistory } = history;
+  const drawing = useTrackDrawing(s, ops, history);
   let panning: { x: number; y: number } | null = null;
   let drag: Drag | null = null;
   let armed = false; // push history on the first move of a select-drag, not on a bare click
@@ -141,19 +143,16 @@ export function useEditorPointer(s: EditorState, ops: TrackOps, history: EditorH
     const r = HIT_PX * t.k;
     if (tool.value === "camera") return cameraDown(t, r);
     if (tool.value === "edit") return editDown(t, r);
-    // draw tool
-    pushHistory();
-    path.value = [...path.value, t.p];
-    selVertex.value = path.value.length - 1;
-    // 新增模式只負責放點；移動點必須切換到「調整軌道」。
-    drag = null;
+    drag = drawing.drawDown(t, ev.shiftKey);
+    armed = drag !== null;
   }
 
-  function dragTo(d: Drag, p: Pt) {
+  function dragTo(d: Drag, p: Pt, shift: boolean) {
     if (armed) ((armed = false), pushHistory());
     if (d.kind === "vertex") {
       const di = d.i;
-      ops.setPathKeepingCameraAnchors(path.value.map((v, i) => (i === di ? p : v)));
+      const target = drawing.vertexTarget(di, p, shift);
+      ops.setPathKeepingCameraAnchors(path.value.map((v, i) => (i === di ? target : v)));
     } else if (d.kind === "segment") {
       const dx = p[0] - d.last[0];
       const dy = p[1] - d.last[1];
@@ -193,7 +192,7 @@ export function useEditorPointer(s: EditorState, ops: TrackOps, history: EditorH
   }
 
   // hover feedback (no button held)
-  function hover(t: { p: Pt; k: number }) {
+  function hover(t: { p: Pt; k: number }, shift: boolean) {
     const r = HIT_PX * t.k;
     if (tool.value === "camera") {
       hoverCam.value = ops.hitCamera(t.p, r);
@@ -206,13 +205,7 @@ export function useEditorPointer(s: EditorState, ops: TrackOps, history: EditorH
       hoverSeg.value = vi === null ? (ops.hitSegment(t.p, r)?.at ?? null) : null;
       hoverCam.value = null;
       rubber.value = null;
-    } else {
-      rubber.value = t.p;
-      snapClose.value = path.value.length >= 3 && dist(t.p, path.value[0]) < HIT_PX * 2 * t.k;
-      hoverVertex.value = snapClose.value ? 0 : null;
-      hoverSeg.value = null;
-      hoverCam.value = null;
-    }
+    } else drawing.drawHover(t, shift);
   }
 
   function onMove(ev: MouseEvent) {
@@ -227,8 +220,8 @@ export function useEditorPointer(s: EditorState, ops: TrackOps, history: EditorH
     }
     const t = ops.toWorld(ev);
     if (!t) return;
-    if (drag) dragTo(drag, t.p);
-    else hover(t);
+    if (drag) dragTo(drag, t.p, ev.shiftKey);
+    else hover(t, ev.shiftKey);
   }
 
   function onUp() {
@@ -251,15 +244,8 @@ export function useEditorPointer(s: EditorState, ops: TrackOps, history: EditorH
     hoverSeg.value = null;
   }
   function onDblClick() {
-    if (tool.value === "draw" && path.value.length >= 3) finishDraw();
-  }
-  function finishDraw() {
-    if (path.value.length < (closed.value ? 3 : 2)) return;
-    tool.value = "edit";
-    rubber.value = null;
-    snapClose.value = false;
-    hoverVertex.value = null;
+    if (tool.value === "draw") drawing.finishDraw();
   }
 
-  return { onDown, onMove, onUp, onLeave, onDblClick, finishDraw };
+  return { onDown, onMove, onUp, onLeave, onDblClick, finishDraw: drawing.finishDraw };
 }

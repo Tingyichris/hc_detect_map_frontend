@@ -12,8 +12,8 @@ import { useMapPersistence } from "@/components/editor/useMapPersistence";
 import { useTrackOps } from "@/components/editor/useTrackOps";
 
 // Editor. Three tools:
-//   繪製軌道 – click to append a point, rubber band follows the cursor, click the first
-//             point (or double-click / Enter) to close the loop.
+//   繪製軌道 – click to append a corner, drag a placed corner to move it, click the start
+//             point (or double-click / Enter) to finish; Shift locks runs to 0/45/90°.
 //   編輯軌道 – drag points to move, click a segment to insert, Delete removes.
 //   鏡頭     – click to drop a camera (auto id cam-1, cam-2…), drag to move, edit id/role
 //             in the side list.
@@ -198,11 +198,11 @@ onUnmounted(() => {
       </template>
       <template v-else-if="guideStep === 2">
         <div class="tools">
-        <button :class="{ on: tool === 'draw' }" @click="tool = 'draw'">新增路徑點</button>
-        <button v-if="tool === 'draw'" :disabled="path.length < (closed ? 3 : 2)" @click="pointer.finishDraw">生成線段</button>
-        <button v-else :class="{ on: tool === 'edit' }" @click="tool = 'edit'">移動／編輯路徑</button>
+        <button :class="{ on: tool === 'draw' }" @click="tool = 'draw'">{{ path.length ? "繼續描繪" : "開始描繪" }}</button>
+        <button v-if="tool === 'draw'" :disabled="path.length < (closed ? 3 : 2)" @click="pointer.finishDraw">完成描繪</button>
+        <button v-else :class="{ on: tool === 'edit' }" @click="tool = 'edit'">調整軌道</button>
         </div>
-        <span class="step-help">點好位置後按「生成線段」。</span>
+        <span class="step-help">沿輸送帶依序點出轉角，點回起點即完成；按住 Shift 可畫水平／垂直線。</span>
       </template>
       <template v-else-if="guideStep === 3">
       <button class="primary" @click="tool = 'camera'">在地圖上放置鏡頭</button>
@@ -409,11 +409,13 @@ onUnmounted(() => {
         <template v-else-if="guideStep === 2">
           <h4>軌道點 · 共 {{ path.length }}<span v-if="!closed"> · 開放</span></h4>
           <p v-if="tool === 'draw'" class="hint">
-            點畫布新增路徑點，預設以<b>直線</b>連接。點<b>「1 起」</b>、雙擊或 Enter 完成封閉路徑。
-            <br />右鍵拖曳可移動地圖；選取點後按 Delete 可刪除。
+            沿輸送帶行進方向依序點出<b>轉角</b>，點與點之間以直線連接；已放的點可直接拖曳調整。
+            <br />點回<b>起點</b>、雙擊或按 Enter 完成。按住 <b>Shift</b> 鎖定水平／垂直／45°。
+            <br />右鍵拖曳移動地圖 · 滾輪縮放 · 選取點後按 Delete 刪除。
           </p>
           <p v-else class="hint">
-            左鍵編輯點與線段 · 右鍵拖曳地圖 · 滾輪縮放 · Delete 刪除選取點
+            拖曳點移動（按住 Shift 保持水平／垂直）· 點線段中間插入新點 · 拖曳線段整段平移
+            <br />右鍵拖曳地圖 · 滾輪縮放 · Delete 刪除選取點
           </p>
           <ol class="list">
             <li
