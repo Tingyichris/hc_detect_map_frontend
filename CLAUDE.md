@@ -35,7 +35,7 @@ npm run typecheck
 ## Layout
 
 - `lib/trackGeometry.ts` — **must stay in sync with `server/map/geometry.py`**: same
-  Catmull-Rom densify + arc-length `s → pixel`. The WS feed sends `s ∈ [0,1)`; the UI converts
+  straight-line polyline through `path_px` + arc-length `s → pixel`. The WS feed sends `s ∈ [0,1)`; the UI converts
   it to a point on `track.path_px`.
 - `components/MapCanvas.vue` — shared canvas (floor-plan + path + cameras + plate dots).
   Read-only on the dashboard; the editor wraps it with click handling.

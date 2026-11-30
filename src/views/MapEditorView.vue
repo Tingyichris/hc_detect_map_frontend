@@ -274,7 +274,6 @@ onUnmounted(() => {
           :max-render-pixels="2000000"
           :point-scale="pointScale"
           :speed-mm-per-second="beltSpeedMmS"
-          linear-path
           :coverage="coverageOn"
           :view="view"
           show-segment-lengths

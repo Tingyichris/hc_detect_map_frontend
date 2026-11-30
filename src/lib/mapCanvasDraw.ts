@@ -46,7 +46,6 @@ export interface MapCanvasProps {
   // precision while the browser draws a much smaller raster.
   maxRenderPixels?: number;
   pointScale?: number;
-  linearPath?: boolean;
   // pan/zoom: world (image px) -> canvas px is  p * scale + (ox, oy)
   view?: { scale: number; ox: number; oy: number };
 }

@@ -30,7 +30,7 @@ export function hitEnd(arr: Pt[] | undefined, p: Pt, r: number): number | null {
 export function useTrackOps(s: EditorState) {
   const { path, cameras, closed, renderPath, mapRef, view } = s;
 
-  const geometry = () => new TrackGeometry(renderPath.value, closed.value, 24, true);
+  const geometry = () => new TrackGeometry(renderPath.value, closed.value);
 
   function canvasEl(): HTMLCanvasElement | null {
     return (mapRef.value?.canvas as HTMLCanvasElement | undefined) ?? null;

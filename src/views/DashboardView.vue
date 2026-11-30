@@ -80,7 +80,7 @@ const cameras = computed(() => {
   const map = track.map;
   const path = map?.track.path_px as Pt[] | undefined;
   const g = path && path.length > 1
-    ? new TrackGeometry(path, map?.track.closed ?? true, 24, true)
+    ? new TrackGeometry(path, map?.track.closed ?? true)
     : null;
   return (map?.cameras ?? []).map((c) => {
     const raw = (c.marker_px ?? c.counting_point_px) as Pt | undefined;
@@ -143,7 +143,6 @@ onUnmounted(() => {
           :max-render-pixels="2_000_000"
           :point-scale="track.map?._editor?.point_scale ?? 1"
           :speed-mm-per-second="track.map?.track.belt_speed_mm_s"
-          linear-path
           show-segment-lengths
         />
         </div>

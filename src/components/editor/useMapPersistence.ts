@@ -101,7 +101,7 @@ export function useMapPersistence(s: EditorState, ops: TrackOps, history: Editor
 
   function remapToEditorPath(savedPath: Pt[], loadedClosed: boolean) {
     const oldG = new TrackGeometry(savedPath, loadedClosed);
-    const newG = new TrackGeometry(renderPath.value, loadedClosed, 24, true);
+    const newG = new TrackGeometry(renderPath.value, loadedClosed);
     const move = (p: Pt) => newG.pointAt(oldG.nearestS(p));
     for (const cam of cameras.value) {
       if (cam.view_span_px) cam.view_span_px = cam.view_span_px.map(move);

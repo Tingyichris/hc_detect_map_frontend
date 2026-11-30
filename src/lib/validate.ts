@@ -83,7 +83,7 @@ export function blockingMessage(input: ValInput): string | null {
   if (duplicateSources.size)
     return `實體來源鏡頭重複配置:${[...duplicateSources].join(", ")}`;
 
-  const g = new TrackGeometry(path, closed, 24, true);
+  const g = new TrackGeometry(path, closed);
   const noSpan = cameras.filter((c) => c.view_span_px?.length !== 2);
   if (noSpan.length)
     return `以下鏡頭尚未畫視野範圍 view_span_px(需軌道上 2 點):${noSpan.map((c) => c.id).join(", ")}`;
@@ -113,7 +113,7 @@ export type Step = { n: number; label: string; done: boolean; detail: string };
 export function steps(input: ValInput, hasImage: boolean): Step[] {
   const { path, closed, cameras } = input;
   const dup = duplicateIds(cameras);
-  const g = new TrackGeometry(path, closed, 24, true);
+  const g = new TrackGeometry(path, closed);
   const perCam = cameras.map((c) => ({ id: c.id, problems: path.length >= 3 ? cameraProblems(c, g) : [] }));
   const bad = perCam.filter((p) => p.problems.length);
   const autos = cameras.filter((c) => c.span_auto).map((c) => c.id);

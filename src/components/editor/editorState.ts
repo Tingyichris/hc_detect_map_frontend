@@ -14,8 +14,7 @@ export function createEditorState() {
   const loadedVersion = ref<number | null>(null);
   const path = ref<Pt[]>([]);
   const tool = ref<Tool>("draw");
-  // Operator-authored anchors. The dense Catmull-Rom-safe path is derived from this
-  // for rendering, validation and save, but the editor never exposes those generated points.
+  // Operator-authored anchors; saved as-is as track.path_px (the drawn straight-line track).
   const renderPath = computed(() => path.value);
   const canvasPath = computed(() => (tool.value === "draw" ? path.value : renderPath.value));
   const closed = ref(true);
@@ -59,7 +58,7 @@ export function createEditorState() {
   // geometry + view_span arcs, shared by the coverage overlay and the save warnings
   const coverageModel = computed(() => {
     if (renderPath.value.length < 2) return null;
-    const g = new TrackGeometry(renderPath.value, closed.value, 24, true);
+    const g = new TrackGeometry(renderPath.value, closed.value);
     return { g, arcs: buildArcs(g, cameras.value) };
   });
   const coverageStats = computed(() => {

@@ -22,7 +22,7 @@ const props = defineProps<MapCanvasProps>();
 
 const canvas = ref<HTMLCanvasElement | null>(null);
 const img = ref<HTMLImageElement | null>(null);
-const geom = computed(() => new TrackGeometry(props.path, props.closed && !props.drawing, 24, props.linearPath));
+const geom = computed(() => new TrackGeometry(props.path, props.closed && !props.drawing));
 const editPath = computed(() => props.controlPath ?? props.path);
 const animatedPositions = new Map<
   string,
@@ -230,7 +230,6 @@ onMounted(() => {
       props.canvasHeight,
       props.maxRenderPixels,
       props.pointScale,
-      props.linearPath,
       props.view,
     ],
     () => {
