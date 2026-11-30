@@ -189,11 +189,6 @@ export function useMapPersistence(s: EditorState, ops: TrackOps, history: Editor
     ops.resetView();
   }
 
-  function addTrack() {
-    rememberTrack();
-    applyTrack(library.addTrack());
-  }
-
   function selectTrack(id: string) {
     if (id === library.trackId.value) return;
     const target = library.tracks.value.find((track) => track.id === id);
@@ -367,6 +362,6 @@ export function useMapPersistence(s: EditorState, ops: TrackOps, history: Editor
 
   return {
     onFile, resizeFloorplan, loadCurrent, refreshMaps, loadSelectedMap, activateLoadedMap, save, steps, blocking,
-    guideSteps, currentStepReady, goGuideStep, library, newMap, addTrack, selectTrack, removeTrack,
+    guideSteps, currentStepReady, goGuideStep, library, newMap, selectTrack, removeTrack,
   };
 }

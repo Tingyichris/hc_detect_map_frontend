@@ -36,13 +36,6 @@ export function useMapLibrary() {
     return tracks.value[0];
   }
 
-  function addTrack() {
-    const track = blankTrack(`軌道 ${tracks.value.length + 1}`);
-    tracks.value.push(track);
-    trackId.value = track.id;
-    return track;
-  }
-
   function updateTrack(doc: Pick<TrackMapDoc, "track" | "cameras" | "_editor">) {
     const snapshot = JSON.parse(JSON.stringify(doc)) as typeof doc;
     if (activeTrack.value) Object.assign(activeTrack.value, snapshot);
@@ -52,5 +45,5 @@ export function useMapLibrary() {
     }
   }
 
-  return { mapId, mapName, tracks, trackId, activeTrack, load, createMap, addTrack, updateTrack };
+  return { mapId, mapName, tracks, trackId, activeTrack, load, createMap, updateTrack };
 }

@@ -137,7 +137,6 @@ onUnmounted(() => {
         <option v-for="track in tracks" :key="track.id" :value="track.id">{{ track.name }}</option>
       </select>
     </label>
-    <button type="button" @click="io.addTrack">＋ 新增獨立軌道</button>
     <button v-if="loadedVersion" type="button" :disabled="tracks.length > 1" @click="activateLoadedMap">啟用此版</button>
     <button type="button" class="save-map" @click="save">儲存</button>
   </div>
