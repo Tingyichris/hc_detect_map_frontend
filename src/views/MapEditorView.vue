@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { nextTick, onMounted, onUnmounted, ref } from "vue";
+import { defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import MapLibraryPanel from "./MapLibraryPanel.vue";
-import MapCanvas from "@/components/MapCanvas.vue";
 import { api } from "@/api/rest";
 import { createEditorState } from "@/components/editor/editorState";
 import { ROLES } from "@/components/editor/editorTypes";
@@ -46,14 +45,33 @@ const {
   onKey, onKeyUp,
 } = edits;
 const {
-  onFile, resizeFloorplan, loadCurrent, refreshMaps, loadSelectedMap, activateLoadedMap, save, steps, blocking,
+  onFile, resizeFloorplan, refreshMaps, loadSelectedMap, activateLoadedMap, save, steps, blocking,
   guideSteps, currentStepReady, goGuideStep,
 } = io;
+
+const MapCanvas = defineAsyncComponent(() => import("@/components/MapCanvas.vue"));
+let cameraSourcesLoaded = false;
+
+async function removeMap(map: { map_id?: string; map_name?: string; active: boolean }) {
+  if (map.active || !confirm(`刪除「${map.map_name || "既有地圖"}」？`)) return;
+  try {
+    await api.deleteMap(map.map_id || "legacy");
+    await refreshMaps();
+  } catch (error) {
+    alert(error instanceof Error ? error.message : "刪除失敗");
+  }
+}
 
 async function showEditor() {
   editing.value = true;
   await nextTick();
   resetView();
+  if (!cameraSourcesLoaded) {
+    api.cameras().then((rows) => {
+      cameraSources.value = rows;
+      cameraSourcesLoaded = true;
+    }).catch(() => undefined);
+  }
 }
 
 async function openVersion(version: number) {
@@ -91,12 +109,14 @@ onMounted(() => {
   window.addEventListener("keydown", onEditorKey);
   window.addEventListener("keyup", onKeyUp);
   window.addEventListener("resize", resetView);
-  loadCurrent();
-  api.cameras().then((rows) => (cameraSources.value = rows)).catch(() => undefined);
+  void refreshMaps();
   leftRailObserver = new ResizeObserver(measureLeftHeader);
-  if (guideRef.value) leftRailObserver.observe(guideRef.value);
-  if (toolbarRef.value) leftRailObserver.observe(toolbarRef.value);
-  measureLeftHeader();
+});
+watch([guideRef, toolbarRef], ([guide, toolbar]) => {
+  leftRailObserver?.disconnect();
+  if (guide) leftRailObserver?.observe(guide);
+  if (toolbar) leftRailObserver?.observe(toolbar);
+  if (guide && toolbar) measureLeftHeader();
 });
 onUnmounted(() => {
   window.removeEventListener("keydown", onEditorKey);
@@ -107,7 +127,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <MapLibraryPanel v-if="!editing" :maps="maps" @create="startMap" @open="openVersion" @refresh="refreshMaps" />
+  <MapLibraryPanel v-if="!editing" :maps="maps" @create="startMap" @open="openVersion" @refresh="refreshMaps" @remove="removeMap" />
   <div v-if="editing" class="editor-library-bar">
     <button type="button" @click="editing = false">← 地圖列表</button>
     <label>地圖名稱 <input v-model.trim="mapName" maxlength="80" /></label>
@@ -120,7 +140,7 @@ onUnmounted(() => {
     <button type="button" @click="io.addTrack">＋ 新增軌道</button>
     <button v-if="loadedVersion" type="button" :disabled="tracks.length > 1" @click="activateLoadedMap">啟用此版</button>
   </div>
-  <div v-show="editing" class="editor">
+  <div v-if="editing" class="editor">
     <section
       ref="guideRef"
       class="guide"

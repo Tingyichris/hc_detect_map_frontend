@@ -325,13 +325,18 @@ export function useMapPersistence(s: EditorState, ops: TrackOps, history: Editor
     // WI-9 (D-5): a failed POST used to reject silently — the operator saw nothing and could
     // not tell "saved" from "backend is down". Never leave the editor state changed on failure.
     let version: number;
+    let active: boolean;
     try {
-      ({ version } = await api.saveMap(doc));
+      ({ version, active } = await api.saveMap(doc));
       loadedVersion.value = version;
       selectedVersion.value = version;
       await refreshMaps();
     } catch (e) {
       alert(`儲存失敗,地圖沒有存進後端。你畫的內容仍在編輯器中,請修正後再試。\n\n原因:${errText(e)}`);
+      return;
+    }
+    if (active) {
+      alert("已儲存並通知即時追蹤更新。");
       return;
     }
     if (tracks.length > 1) {

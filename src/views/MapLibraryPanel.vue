@@ -3,7 +3,7 @@ import { computed } from "vue";
 
 type Version = { version: number; active: boolean; map_id?: string; map_name?: string };
 const props = defineProps<{ maps: Version[] }>();
-const emit = defineEmits<{ create: []; open: [number]; refresh: [] }>();
+const emit = defineEmits<{ create: []; open: [number]; refresh: []; remove: [Version] }>();
 const groups = computed(() => {
   const grouped = new Map<string, Version[]>();
   for (const version of [...props.maps].sort((a, b) => b.version - a.version)) {
@@ -36,13 +36,8 @@ const groups = computed(() => {
               </span></td>
               <td class="library-actions">
                 <button type="button" @click="emit('open', versions[0].version)">編輯</button>
-                <select v-if="versions.length > 1" aria-label="載入歷史版本" value=""
-                  @change="emit('open', Number(($event.target as HTMLSelectElement).value)); ($event.target as HTMLSelectElement).value = ''">
-                  <option disabled value="">歷史版本</option>
-                  <option v-for="version in versions" :key="version.version" :value="version.version">
-                    v{{ version.version }}{{ version.active ? "（啟用中）" : "" }}
-                  </option>
-                </select>
+                <button type="button" :disabled="versions.some(v => v.active)"
+                  @click="emit('remove', versions[0])">刪除</button>
               </td>
             </tr>
             <tr v-if="!groups.length"><td colspan="4">目前沒有可載入的地圖。</td></tr>
@@ -70,6 +65,7 @@ thead { background: #f2f7f5; color: #52625d; }
 button, select { padding: 7px 11px; border: 1px solid #cedbd7; border-radius: 7px; background: #fff; color: #20574b; }
 button { cursor: pointer; }
 button:hover { background: #edf7f4; }
+button:disabled { opacity: .45; cursor: not-allowed; }
 .create { background: #146c59; color: white; border-color: #146c59; white-space: nowrap; }
 .create:hover { background: #105747; }
 .status { border-radius: 20px; padding: 4px 9px; background: #edf0ef; font-size: 12px; }
