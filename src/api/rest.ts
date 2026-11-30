@@ -1,11 +1,14 @@
+import { authorization, expireSession } from "./session";
+
 const BASE = import.meta.env.VITE_API_BASE ?? "/api";
 export type PlateSetting = { name: string; price: number; color: string; label?: string | null };
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(BASE + path, {
-    headers: { "Content-Type": "application/json", Authorization: "Bearer dev" },
+    headers: { "Content-Type": "application/json", ...authorization() },
     ...init,
   });
+  if (res.status === 401 && path !== "/auth/login") expireSession();
   if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
   return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
 }
@@ -13,18 +16,20 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
 async function upload<T>(path: string, body: FormData): Promise<T> {
   const res = await fetch(BASE + path, {
     method: "POST",
-    headers: { Authorization: "Bearer dev" },
+    headers: authorization(),
     body,
   });
+  if (res.status === 401) expireSession();
   if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
   return (await res.json()) as T;
 }
 
 async function blob(path: string): Promise<Blob> {
   const res = await fetch(BASE + path, {
-    headers: { Authorization: "Bearer dev" },
+    headers: authorization(),
     cache: "no-store",
   });
+  if (res.status === 401) expireSession();
   if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
   return res.blob();
 }
@@ -103,6 +108,9 @@ export interface TableSessionDetail {
 }
 
 export const api = {
+  login: (username: string, password: string) =>
+    req<{ token: string }>("/auth/login", { method: "POST", body: JSON.stringify({ username, password }) }),
+  logout: () => req("/auth/logout", { method: "POST" }),
   currentMap: () => req<TrackMapDoc>("/maps/current"),
   floorplanFileUrl: (id: string) => `${BASE}/floorplans/${encodeURIComponent(id)}/file`,
   uploadFloorplan: (file: File, width: number, height: number) => {

@@ -1,11 +1,21 @@
 <script setup lang="ts">
-import { RouterLink, RouterView } from "vue-router";
+import { RouterLink, RouterView, useRoute, useRouter } from "vue-router";
 import hcLogo from "./hc-logo.png";
+import { api } from "./api/rest";
+import { setSession } from "./api/session";
+
+const route = useRoute();
+const router = useRouter();
+async function logout() {
+  try { await api.logout(); } catch { /* Clear the local credential even if the server is unavailable. */ }
+  setSession();
+  await router.replace("/login");
+}
 </script>
 
 <template>
   <div class="shell">
-    <aside class="navigation">
+    <aside v-if="route.path !== '/login'" class="navigation">
       <div class="brand"><img class="brand-mark" :src="hcLogo" alt="HC" /><strong>盤況中心</strong></div>
       <nav aria-label="主要功能">
         <RouterLink to="/dashboard">總覽</RouterLink>
@@ -15,6 +25,7 @@ import hcLogo from "./hc-logo.png";
         <RouterLink to="/camera-aoi">鏡頭編輯</RouterLink>
         <RouterLink class="secondary-link" to="/review">事件覆核</RouterLink>
       </nav>
+      <button type="button" class="logout" @click="logout">登出</button>
     </aside>
     <main><RouterView /></main>
   </div>
@@ -50,6 +61,7 @@ nav a { padding: 10px 14px; border-radius: 6px; color: #dce7e3; text-decoration:
 nav a:hover { background: #31423e; }
 nav a.router-link-active { background: #d46a32; color: #151c1b; font-weight: 700; }
 .secondary-link { margin-top: 14px; border-top: 1px solid #50605c; }
+.logout { margin-top: auto; border: 1px solid #50605c; border-radius: 6px; padding: 7px; background: transparent; color: white; cursor: pointer; }
 .shell > main { flex: 1; min-width: 0; min-height: 0; overflow: auto; padding: 18px 22px; }
 @media (max-width: 700px) {
   .shell { flex-direction: column; }

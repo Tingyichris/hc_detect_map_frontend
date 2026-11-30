@@ -1,9 +1,11 @@
 import { createRouter, createWebHistory } from "vue-router";
+import { authorization } from "./api/session";
 
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: "/", redirect: "/dashboard" },
+    { path: "/login", component: () => import("./views/LoginView.vue") },
     { path: "/dashboard", component: () => import("./views/DashboardView.vue") },
     { path: "/plates", component: () => import("./views/PlateSettingsView.vue") },
     { path: "/tables", component: () => import("./views/TablesView.vue") },
@@ -11,4 +13,10 @@ export const router = createRouter({
     { path: "/review", component: () => import("./views/ReviewView.vue") },
     { path: "/camera-aoi", component: () => import("./views/CameraAoiView.vue") },
   ],
+});
+
+router.beforeEach(to => {
+  if (to.path !== "/login" && !authorization().Authorization) {
+    return { path: "/login", query: { redirect: to.fullPath } };
+  }
 });
