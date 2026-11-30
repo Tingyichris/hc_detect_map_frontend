@@ -39,6 +39,8 @@ export interface MapCanvasProps {
   coverage?: boolean; // shade track green/yellow/red by how many view_span arcs cover each point
   showSegmentLengths?: boolean; // calibrated camera-to-camera arc lengths
   speedMmPerSecond?: number | null;
+  realTrackLengthCm?: number;
+  realTrackWidthCm?: number;
   canvasWidth?: number;
   canvasHeight?: number;
   // Dashboard-only backing-store cap. World coordinates keep their original
@@ -251,10 +253,15 @@ export function drawSegmentLengths(ctx: Ctx, g: TrackGeometry, props: MapCanvasP
     const next = checkpoints[(i + 1) % checkpoints.length];
     const gap = g.forwardGap(current.s, next.s);
     if (gap <= 0) continue;
-    const distanceMm = gap * g.lengthPx;
+    const realTrackDistanceCm = props.realTrackLengthCm && props.realTrackWidthCm
+      ? (props.closed
+        ? 2 * (props.realTrackLengthCm + props.realTrackWidthCm)
+        : props.realTrackLengthCm)
+      : undefined;
+    const distanceCm = realTrackDistanceCm ? gap * realTrackDistanceCm : gap * g.lengthPx / 10;
     const speed = props.speedMmPerSecond;
-    const travel = speed && speed > 0 ? ` · ${(distanceMm / speed).toFixed(1)} 秒` : "";
-    const label = `${current.id} → ${next.id} · ${Math.round(distanceMm)} mm${travel}`;
+    const travel = speed && speed > 0 ? ` · ${((distanceCm * 10) / speed).toFixed(1)} 秒` : "";
+    const label = `${current.id} → ${next.id} · ${distanceCm.toFixed(1)} cm${travel}`;
     segmentLabel(ctx, label, g.pointAt(current.s + gap / 2), scale);
   }
   ctx.restore();
