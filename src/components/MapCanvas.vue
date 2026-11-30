@@ -157,7 +157,14 @@ onMounted(() => {
       const t = Math.min(1, Math.max(0, (now - position.started) / 140));
       const eased = t * (2 - t);
       const gap = (position.target - position.start + 1) % 1;
-      position.current = (position.start + gap * eased) % 1;
+      // A large forward gap is usually a stale/corrected snapshot, not a plate
+      // that travelled most of the loop between two websocket frames. Snap to
+      // the authoritative Fusion position instead of animating a false lap.
+      if (gap > 0.25) {
+        position.current = position.target;
+      } else {
+        position.current = (position.start + gap * eased) % 1;
+      }
     }
     draw();
     animationFrame = requestAnimationFrame(animate);
