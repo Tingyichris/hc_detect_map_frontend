@@ -2,6 +2,7 @@ import { authorization, expireSession } from "./session";
 
 const BASE = import.meta.env.VITE_API_BASE ?? "/api";
 export type PlateSetting = { name: string; price: number; color: string; label?: string | null };
+export type TableSeat = { id: number; code: string; name: string };
 export type Staff = { id: number; username: string; nickname: string; permission: number; freeze: boolean };
 export type StaffChanges = Pick<Staff, "nickname" | "permission" | "freeze"> & { password?: string };
 
@@ -112,6 +113,9 @@ export type OrderSummary = Pick<TableSessionDetail, "id" | "table_id" | "status"
   & { total_plates?: number };
 
 export const api = {
+  tableSeats: () => req<TableSeat[]>("/table-seats"),
+  createTableSeat: (body: Pick<TableSeat, "code" | "name">) =>
+    req<TableSeat>("/table-seats", { method: "POST", body: JSON.stringify(body) }),
   login: (username: string, password: string) =>
     req<{ token: string }>("/auth/login", { method: "POST", body: JSON.stringify({ username, password }) }),
   logout: () => req("/auth/logout", { method: "POST" }),

@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { api, type OrderSummary, type TableSessionDetail } from "@/api/rest";
+import TableStatusCards from "@/components/TableStatusCards.vue";
 
 const open = ref<OrderSummary[]>([]);
 const closed = ref<OrderSummary[]>([]);
 const configured = ref<string[]>([]);
+const names = ref<Record<string, string>>({});
 const detail = ref<TableSessionDetail>();
 const props = defineProps<{ historyOnly: boolean }>();
 const history = computed(() => props.historyOnly);
@@ -27,16 +29,18 @@ async function refresh() {
     ready.value = true;
     return;
   }
-  const [active, map] = await Promise.all([
+  const [active, map, seats] = await Promise.all([
     api.orderSummaries("open"),
     api.currentMap().catch(error => {
       if (error instanceof Error && error.message.startsWith("404 ")) return null;
       throw error;
     }),
+    api.tableSeats(),
   ]);
   open.value = active;
-  configured.value = (map?.cameras ?? []).flatMap(camera =>
-    typeof camera.table_id === "string" && camera.table_id ? [camera.table_id] : []);
+  names.value = Object.fromEntries(seats.map(seat => [seat.code, seat.name]));
+  configured.value = [...seats.map(seat => seat.code), ...(map?.cameras ?? []).flatMap(camera =>
+    typeof camera.table_id === "string" && camera.table_id ? [camera.table_id] : [])];
   ready.value = true;
 }
 
@@ -83,19 +87,12 @@ watch(history, () => { ready.value = false; detail.value = undefined; void run(r
       <button :disabled="busy" @click="run(refresh)">重新整理</button>
       <span role="status">{{ message }}</span>
     </div>
-    <div v-if="ready" class="table-wrap">
+    <TableStatusCards v-if="ready && !history" :tables="tables" :names="names" :busy="busy"
+      :order-no="orderNo" :time="time" @change="changeTable" />
+    <div v-if="ready && history" class="table-wrap">
       <table>
         <thead><tr><th>桌位</th><th>訂單</th><th>開桌時間</th><th>{{ history ? "關桌時間" : "狀態" }}</th><th>盤數</th><th>金額</th><th>操作</th></tr></thead>
-        <tbody v-if="!history">
-          <tr v-for="{id, order} in tables" :key="id">
-            <th scope="row">{{ id }}</th><td>{{ order ? orderNo(order.id) : "—" }}</td>
-            <td>{{ time(order?.opened_at) }}</td><td>{{ order ? "營業中" : "空桌" }}</td>
-            <td>{{ order?.total_plates ?? "—" }}</td><td>{{ order ? money.format(order.bill ?? 0) : "—" }}</td>
-            <td><button :disabled="busy" @click="changeTable(id, order)">{{ order ? "關桌" : "開桌" }}</button></td>
-          </tr>
-          <tr v-if="!tables.length"><td colspan="7">請先在啟用地圖設定桌位。</td></tr>
-        </tbody>
-        <tbody v-else>
+        <tbody>
           <tr v-for="order in closed" :key="order.id">
             <th scope="row">{{ order.table_id }}</th><td>{{ orderNo(order.id) }}</td>
             <td>{{ time(order.opened_at) }}</td><td>{{ time(order.closed_at) }}</td>
