@@ -31,7 +31,11 @@ const animatedPositions = new Map<
 const staticLayer = document.createElement("canvas");
 let staticLayerDirty = true;
 let animationFrame = 0;
-let lastAnimationDraw = 0;
+let animateUntil = 0;
+
+function requestDraw() {
+  if (!animationFrame) animationFrame = requestAnimationFrame(renderFrame);
+}
 
 function worldSize() {
   return {
@@ -85,9 +89,7 @@ function drawStatic(ctx: CanvasRenderingContext2D, c: HTMLCanvasElement, scale: 
     const world = worldSize();
     ctx.drawImage(img.value, 0, 0, world.width, world.height);
   }
-  for (const track of props.otherTracks ?? []) {
-    if (track.path_px.length < 2) continue;
-    const geometry = new TrackGeometry(track.path_px, track.closed);
+  for (const geometry of otherGeometry.value) {
     ctx.save();
     ctx.globalAlpha = 0.45;
     drawTrack(ctx, geometry, scale);
@@ -103,6 +105,10 @@ function drawStatic(ctx: CanvasRenderingContext2D, c: HTMLCanvasElement, scale: 
   if (hasTrack) drawCameraSpans(ctx, g, props, scale);
   drawCameras(ctx, props, scale);
 }
+
+const otherGeometry = computed(() => (props.otherTracks ?? [])
+  .filter(track => track.path_px.length >= 2)
+  .map(track => new TrackGeometry(track.path_px, track.closed)));
 
 function draw() {
   const c = canvas.value;
@@ -149,18 +155,16 @@ onMounted(() => {
           started: now,
         });
       }
+      animateUntil = plates.length ? now + 140 : 0;
+      requestDraw();
     },
     { deep: true, immediate: true },
   );
 
-  const animate = (now: number) => {
-    const c = canvas.value;
-    const frameInterval = c && c.width * c.height > 2_000_000 ? 50 : 33;
-    if (now - lastAnimationDraw < frameInterval) {
-      animationFrame = requestAnimationFrame(animate);
-      return;
-    }
-    lastAnimationDraw = now;
+});
+
+function renderFrame(now: number) {
+    animationFrame = 0;
     for (const position of animatedPositions.values()) {
       const t = Math.min(1, Math.max(0, (now - position.started) / 140));
       const eased = t * (2 - t);
@@ -175,17 +179,17 @@ onMounted(() => {
       }
     }
     draw();
-    animationFrame = requestAnimationFrame(animate);
-  };
-  animationFrame = requestAnimationFrame(animate);
+    if (now < animateUntil) requestDraw();
+}
 
+onMounted(() => {
   watch(
     () => props.imageUrl,
-    (url) => {
+    (url, _, onCleanup) => {
       staticLayerDirty = true;
       if (!url) {
         img.value = null;
-        draw();
+        requestDraw();
         return;
       }
       const el = new Image();
@@ -193,8 +197,9 @@ onMounted(() => {
         img.value = el;
         resizeCanvas();
         staticLayerDirty = true;
-        draw();
+        requestDraw();
       };
+      onCleanup(() => { el.onload = null; });
       el.src = url;
     },
     { immediate: true },
@@ -202,6 +207,7 @@ onMounted(() => {
   watch(
     () => [
       props.path,
+      props.closed,
       props.controlPath,
       props.classColors,
       props.cameras,
@@ -229,7 +235,7 @@ onMounted(() => {
     ],
     () => {
       staticLayerDirty = true;
-      draw();
+      requestDraw();
     },
     { deep: true },
   );
@@ -239,9 +245,11 @@ onMounted(() => {
       if (!canvas.value) return;
       resizeCanvas();
       staticLayerDirty = true;
-      draw();
+      requestDraw();
     },
   );
+  resizeCanvas();
+  requestDraw();
 });
 
 onUnmounted(() => cancelAnimationFrame(animationFrame));

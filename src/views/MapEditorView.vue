@@ -32,7 +32,7 @@ const editing = ref(false);
 const {
   imageUrl, maps, selectedVersion, loadedVersion, path, tool, canvasPath, closed, floorplanWidth,
   floorplanHeight, beltSpeedMmS, pointScale, cameras, cameraSources, guideStep, hideIds, showDirection,
-  coverageOn, mapRef, classColors, selVertex, selCam, hoverVertex, hoverCam, hoverSeg, rubber, snapClose,
+  coverageOn, mapRef, classColors, selVertex, selCam, hoverVertex, hoverCam, hoverSeg, snapClose,
   trackMiss, view, panHeld, undoStack, redoStack, dupIds, coverageStats, pct, selCamObj,
   zoneCount, pickMode,
 } = state;
@@ -45,7 +45,7 @@ const {
   onKey, onKeyUp,
 } = edits;
 const {
-  onFile, resizeFloorplan, refreshMaps, loadSelectedMap, activateLoadedMap, save, steps, blocking,
+  onFile, resizeFloorplan, refreshMaps, loadSelectedMap, save, steps, blocking,
   guideSteps, currentStepReady, goGuideStep,
 } = io;
 
@@ -131,13 +131,6 @@ onUnmounted(() => {
   <div v-if="editing" class="editor-library-bar">
     <button type="button" @click="editing = false">← 地圖列表</button>
     <label>地圖名稱 <input v-model.trim="mapName" maxlength="80" /></label>
-    <label>軌道
-      <select :value="trackId" @change="io.selectTrack(($event.target as HTMLSelectElement).value)">
-        <option v-if="!tracks.length" value="">軌道 1</option>
-        <option v-for="track in tracks" :key="track.id" :value="track.id">{{ track.name }}</option>
-      </select>
-    </label>
-    <button v-if="loadedVersion" type="button" :disabled="tracks.length > 1" @click="activateLoadedMap">啟用此版</button>
     <button type="button" class="save-map" @click="save">儲存</button>
   </div>
   <div v-if="editing" class="editor">
@@ -255,7 +248,6 @@ onUnmounted(() => {
           :hide-ids="hideIds"
           :show-direction="showDirection"
           :drawing="tool === 'draw'"
-          :rubber="rubber"
           :snap-close="snapClose"
           :selected-vertex="selVertex"
           :selected-camera-id="selCam"
@@ -264,6 +256,7 @@ onUnmounted(() => {
           :hover-seg="hoverSeg"
           :canvas-width="floorplanWidth"
           :canvas-height="floorplanHeight"
+          :max-render-pixels="2000000"
           :point-scale="pointScale"
           :speed-mm-per-second="beltSpeedMmS"
           linear-path

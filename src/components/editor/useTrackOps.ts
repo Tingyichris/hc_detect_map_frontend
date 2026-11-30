@@ -5,10 +5,10 @@ import { MAX_SCALE, MIN_SCALE, dist, type Cam, type CameraAnchorS } from "./edit
 
 // The map fills the available width while preserving its original aspect ratio. If that makes
 // it taller than the work area, the stage scrolls vertically instead of stretching or cropping.
-function clientToBacking(c: HTMLCanvasElement, clientX: number, clientY: number) {
+function clientToWorldViewport(c: HTMLCanvasElement, clientX: number, clientY: number, width: number, height: number) {
   const r = c.getBoundingClientRect();
-  const sx = c.width / r.width;
-  const sy = c.height / r.height;
+  const sx = width / r.width;
+  const sy = height / r.height;
   return { x: (clientX - r.left) * sx, y: (clientY - r.top) * sy, sx, sy };
 }
 
@@ -39,13 +39,13 @@ export function useTrackOps(s: EditorState) {
   function toWorld(ev: MouseEvent): { p: Pt; k: number } | null {
     const c = canvasEl();
     if (!c) return null;
-    const p = clientToBacking(c, ev.clientX, ev.clientY);
+    const p = clientToWorldViewport(c, ev.clientX, ev.clientY, s.floorplanWidth.value, s.floorplanHeight.value);
     return { p: [(p.x - view.ox) / view.scale, (p.y - view.oy) / view.scale], k: p.sx / view.scale };
   }
   function toBacking(ev: MouseEvent): { x: number; y: number; sx: number; sy: number } | null {
     const c = canvasEl();
     if (!c) return null;
-    return clientToBacking(c, ev.clientX, ev.clientY);
+    return clientToWorldViewport(c, ev.clientX, ev.clientY, s.floorplanWidth.value, s.floorplanHeight.value);
   }
 
   function hitVertex(p: Pt, r: number): number | null {
