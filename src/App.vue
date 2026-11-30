@@ -5,16 +5,17 @@ import hcLogo from "./hc-logo.png";
 import { api, type Staff } from "./api/rest";
 import { setSession } from "./api/session";
 import DashboardTopbar from "./components/DashboardTopbar.vue";
+import SidebarIcon from "./components/SidebarIcon.vue";
 
 const route = useRoute();
 const router = useRouter();
 const collapsed = ref(localStorage.getItem("hcdmap-sidebar") === "collapsed");
 const user = ref<Staff | null>(null);
 const links = [
-  ["/dashboard", "總覽", "總"], ["/orders", "訂單設定", "單"], ["/plates", "盤子設定", "盤"],
-  ["/tables", "桌位設定", "桌"], ["/editor", "地圖編輯", "圖"],
-  ["/camera-aoi", "鏡頭編輯", "鏡"], ["/review", "事件覆核", "核"], ["/staff", "人員管理", "人"],
-];
+  ["/dashboard", "總覽", "dashboard"], ["/orders", "訂單設定", "orders"], ["/plates", "盤子設定", "plates"],
+  ["/tables", "桌位設定", "tables"], ["/editor", "地圖編輯", "map"],
+  ["/camera-aoi", "鏡頭編輯", "camera"], ["/review", "事件覆核", "review"], ["/staff", "人員管理", "staff"],
+] as const;
 watch(collapsed, value => localStorage.setItem("hcdmap-sidebar", value ? "collapsed" : "expanded"));
 watch(() => route.path === "/login", async (login, _, onCleanup) => {
   let current = true;
@@ -45,7 +46,8 @@ async function logout() {
       <nav id="main-nav" aria-label="主要功能">
         <template v-for="[path, label, icon] in links" :key="path">
           <RouterLink v-if="path !== '/staff' || user?.permission === 1" :to="path" :title="label" :aria-label="label">
-            {{ collapsed ? icon : label }}
+            <SidebarIcon :name="icon" />
+            <span v-if="!collapsed">{{ label }}</span>
           </RouterLink>
         </template>
       </nav>
@@ -83,12 +85,13 @@ button, input, select { font: inherit; }
   border-radius: 5px;
 }
 nav { display: flex; gap: 5px; flex-direction: column; }
-nav a { padding: 10px 14px; border-radius: 6px; color: #dce7e3; text-decoration: none; font-size: 14px; }
+nav a { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 6px; color: #dce7e3; text-decoration: none; font-size: 14px; }
+nav a svg { flex: none; }
 nav a:hover { background: #31423e; }
 nav a.router-link-active { background: #d46a32; color: #151c1b; font-weight: 700; }
 .navigation.collapsed { width: 68px; flex-basis: 68px; }
 .collapsed .brand-mark { width: 40px; }
-.collapsed nav a { padding-inline: 0; text-align: center; }
+.collapsed nav a { padding-inline: 0; justify-content: center; }
 .collapse { border: 1px solid #50605c; border-radius: 6px; padding: 5px; background: transparent; color: white; cursor: pointer; }
 .workspace { display: flex; flex: 1; min-width: 0; min-height: 0; flex-direction: column; }
 .workspace > main { flex: 1; min-width: 0; min-height: 0; overflow: auto; padding: 18px 22px; }
