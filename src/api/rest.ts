@@ -106,6 +106,8 @@ export interface TableSessionDetail {
   integrity: string;
   pickups: SessionPickup[];
 }
+export type OrderSummary = Pick<TableSessionDetail, "id" | "table_id" | "status" | "opened_at" | "closed_at" | "bill">
+  & { total_plates?: number };
 
 export const api = {
   login: (username: string, password: string) =>
@@ -148,8 +150,10 @@ export const api = {
     req<{ count: number }>("/plate-classes", { method: "PUT", body: JSON.stringify(items) }),
   sessions: (status = "open") => req<Array<Record<string, unknown>>>(`/sessions?status=${status}`),
   session: (id: number) => req<TableSessionDetail>(`/sessions/${id}`),
-  openSession: (t: string) => req(`/sessions/${t}/open`, { method: "POST" }),
-  closeSession: (t: string) => req(`/sessions/${t}/close`, { method: "POST" }),
+  orderSummaries: (status: "open" | "closed") => req<OrderSummary[]>(`/sessions?status=${status}`),
+  openSession: (t: string) => req(`/sessions/${encodeURIComponent(t)}/open`, { method: "POST" }),
+  closeSession: (t: string, expectedId?: number) =>
+    req(`/sessions/${encodeURIComponent(t)}/close${expectedId === undefined ? "" : `?expected_id=${expectedId}`}`, { method: "POST" }),
   anomalies: (status = "open") => req<Array<Record<string, unknown>>>(`/anomalies?status=${status}`),
   reviewQueue: () => req<Array<Record<string, unknown>>>("/review"),
   assignReview: (id: number, table_id: string) =>

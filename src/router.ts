@@ -7,6 +7,7 @@ export const router = createRouter({
     { path: "/", redirect: "/dashboard" },
     { path: "/login", component: () => import("./views/LoginView.vue") },
     { path: "/dashboard", component: () => import("./views/DashboardView.vue") },
+    { path: "/orders", component: () => import("./views/OrderSettingsView.vue") },
     { path: "/plates", component: () => import("./views/PlateSettingsView.vue") },
     { path: "/tables", component: () => import("./views/TablesView.vue") },
     { path: "/editor", component: () => import("./views/MapEditorView.vue") },

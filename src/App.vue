@@ -19,6 +19,7 @@ async function logout() {
       <div class="brand"><img class="brand-mark" :src="hcLogo" alt="HC" /><strong>盤況中心</strong></div>
       <nav aria-label="主要功能">
         <RouterLink to="/dashboard">總覽</RouterLink>
+        <RouterLink to="/orders">訂單設定</RouterLink>
         <RouterLink to="/plates">盤子設定</RouterLink>
         <RouterLink to="/tables">桌位設定</RouterLink>
         <RouterLink to="/editor">地圖編輯</RouterLink>
