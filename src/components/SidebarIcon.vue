@@ -7,6 +7,7 @@ const paths = {
   map: "M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z M9 3v15 M15 6v15",
   camera: "M3 6h12v12H3z M15 10l6-3v10l-6-3",
   review: "M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z M8 12l3 3 5-6",
+  logs: "M4 4h16v16H4z M8 9h8 M8 13h8 M8 17h5",
   staff: "M15 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0z M3 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1 M17 4a4 4 0 0 1 0 8 M20 15a5 5 0 0 1 2 5v1",
 };
 defineProps<{ name: keyof typeof paths }>();

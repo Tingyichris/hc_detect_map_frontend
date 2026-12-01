@@ -5,6 +5,7 @@ import hcLogo from "./hc-logo.png";
 import { api, type Staff } from "./api/rest";
 import { setSession } from "./api/session";
 import DashboardTopbar from "./components/DashboardTopbar.vue";
+import ErrorNotice from "./components/ErrorNotice.vue";
 import SidebarIcon from "./components/SidebarIcon.vue";
 
 const route = useRoute();
@@ -15,7 +16,9 @@ const links = [
   ["/dashboard", "總覽", "dashboard"], ["/orders", "訂單設定", "orders"], ["/plates", "盤子設定", "plates"],
   ["/tables", "桌位設定", "tables"], ["/editor", "地圖編輯", "map"],
   ["/camera-aoi", "鏡頭編輯", "camera"], ["/review", "事件覆核", "review"], ["/staff", "人員管理", "staff"],
+  ["/logs", "系統紀錄", "logs"],
 ] as const;
+const MANAGER_ONLY: readonly string[] = ["/staff", "/logs"];
 watch(collapsed, value => localStorage.setItem("hcdmap-sidebar", value ? "collapsed" : "expanded"));
 watch(() => route.path === "/login", async (login, _, onCleanup) => {
   let current = true;
@@ -50,7 +53,7 @@ async function logout() {
             <RouterLink to="/tables">桌位資料</RouterLink>
             <RouterLink to="/tables/status">桌位狀況</RouterLink>
           </details>
-          <RouterLink v-else-if="path !== '/staff' || user?.permission === 1"
+          <RouterLink v-else-if="!MANAGER_ONLY.includes(path) || user?.permission === 1"
             :to="path === '/tables' ? '/tables/status' : path" :title="label" :aria-label="label">
             <SidebarIcon :name="icon" />
             <span v-if="!collapsed">{{ label }}</span>
@@ -61,6 +64,7 @@ async function logout() {
     <div class="workspace">
       <DashboardTopbar :user="user" :login-page="route.path === '/login'" @logout="logout" />
       <main><RouterView /></main>
+      <ErrorNotice />
     </div>
   </div>
 </template>

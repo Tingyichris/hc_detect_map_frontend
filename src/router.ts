@@ -16,6 +16,7 @@ export const router = createRouter({
     { path: "/editor", component: () => import("./views/MapEditorView.vue") },
     { path: "/review", component: () => import("./views/ReviewView.vue") },
     { path: "/camera-aoi", component: () => import("./views/CameraAoiView.vue") },
+    { path: "/logs", component: () => import("./views/LogsView.vue") },
   ],
 });
 
