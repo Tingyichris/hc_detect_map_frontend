@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, ref } from "vue";
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import MapCanvas from "@/components/MapCanvas.vue";
 import { api } from "@/api/rest";
+import { money } from "@/lib/format";
 import { TrackGeometry, type Pt } from "@/lib/trackGeometry";
 import { useSessionsStore } from "@/stores/sessions";
 import { useTrackStore } from "@/stores/track";
@@ -96,13 +97,30 @@ const floorplanUrl = computed(() =>
   track.map?.floorplan?.image_id ? api.floorplanFileUrl(track.map.floorplan.image_id) : null,
 );
 
+// Open-table totals come from the backend: refresh shortly after each live pickup (the server
+// posts it to the backend at the same time) and every 15 s as a fallback.
+const refreshOrders = () => sessions.refresh().catch(() => undefined);
+let pickupRefresh: ReturnType<typeof setTimeout> | undefined;
+let ordersTimer: ReturnType<typeof setInterval> | undefined;
+watch(() => track.recentPickups[0], () => {
+  clearTimeout(pickupRefresh);
+  pickupRefresh = setTimeout(refreshOrders, 1500);
+});
+function closeTable(order: { table_id: string; total_plates: number; bill: number }) {
+  if (!confirm(`${order.table_id} 號桌清桌？目前 ${order.total_plates} 盤、NT$ ${money.format(order.bill)}。`)) return;
+  sessions.close(order.table_id).catch(error => alert(error instanceof Error ? error.message : "清桌失敗"));
+}
+
 onMounted(async () => {
   await Promise.all([track.loadMap(), track.loadCameraStates(), sessions.refresh()]);
   track.start();
+  ordersTimer = setInterval(refreshOrders, 15000);
   window.addEventListener("resize", resetMapView);
 });
 onUnmounted(() => {
   track.stop();
+  clearTimeout(pickupRefresh);
+  clearInterval(ordersTimer);
   window.removeEventListener("resize", resetMapView);
 });
 </script>
@@ -170,19 +188,14 @@ onUnmounted(() => {
         </li>
         <li v-if="!Object.keys(track.countByClass).length" class="empty">目前沒有盤子</li>
       </ul></section>
-      <section class="side-card"><h3>桌次</h3><ul class="tables">
-        <li v-for="s in sessions.open" :key="String(s.id)">
-        <strong>{{ s.table_id }}</strong>
-        <button @click="sessions.close(String(s.table_id))">清桌</button>
+      <section class="side-card"><h3>已開桌（{{ sessions.open.length }}）</h3><ul class="tables">
+        <li v-for="order in sessions.open" :key="order.id">
+        <strong>{{ order.table_id }} 號桌</strong>
+        <span class="plates">{{ order.total_plates }} 盤</span>
+        <span class="bill">NT$ {{ money.format(order.bill) }}</span>
+        <button @click="closeTable(order)">清桌</button>
         </li>
         <li v-if="!sessions.open.length" class="empty">目前沒有開啟的桌次</li>
-      </ul></section>
-      <section class="side-card"><h3>最近取盤</h3><ul class="pickups">
-        <li v-for="(p, i) in track.recentPickups.slice(0, 8)" :key="i">
-        <span>{{ p.table_id }}</span>
-        <span>{{ p.class }}</span>
-        </li>
-        <li v-if="!track.recentPickups.length" class="empty">尚無取盤紀錄</li>
       </ul></section>
     </aside>
   </div>
@@ -292,7 +305,7 @@ ul {
   padding: 0;
   margin: 0;
 }
-.legend li, .tables li, .pickups li {
+.legend li, .tables li {
   min-height: 38px;
   display: flex;
   align-items: center;
@@ -300,7 +313,7 @@ ul {
   border-top: 1px solid #edf1f0;
   font-size: 13px;
 }
-.legend li:first-child, .tables li:first-child, .pickups li:first-child {
+.legend li:first-child, .tables li:first-child {
   border-top: 0;
 }
 .legend i {
@@ -315,12 +328,19 @@ ul {
 .legend strong {
   font-size: 15px;
 }
-.tables li {
-  justify-content: space-between;
+.tables strong {
+  flex: 1;
 }
-.pickups li {
-  justify-content: space-between;
+.tables .plates {
   color: #66736f;
+  font-variant-numeric: tabular-nums;
+}
+.tables .bill {
+  min-width: 72px;
+  text-align: right;
+  color: #146c59;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 button {
   background: #eef7f4;
