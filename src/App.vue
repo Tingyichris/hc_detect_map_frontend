@@ -16,7 +16,7 @@ const links = [
   ["/dashboard", "總覽", "dashboard"], ["/orders", "訂單設定", "orders"], ["/plates", "盤子設定", "plates"],
   ["/tables", "桌位設定", "tables"], ["/editor", "地圖編輯", "map"],
   ["/camera-aoi", "鏡頭編輯", "camera"], ["/review", "事件覆核", "review"], ["/staff", "人員管理", "staff"],
-  ["/logs", "系統紀錄", "logs"],
+  ["/logs", "系統紀錄", "logs"], ["/legend", "狀態說明", "help"],
 ] as const;
 const MANAGER_ONLY: readonly string[] = ["/staff", "/logs"];
 watch(collapsed, value => localStorage.setItem("hcdmap-sidebar", value ? "collapsed" : "expanded"));

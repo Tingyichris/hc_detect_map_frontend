@@ -59,6 +59,9 @@ type Ctx = CanvasRenderingContext2D;
 // An auto-expanded conveyor outline is ~75 points; a hand-clicked one is under 20.
 const DENSE_PATH = 24;
 
+/** Camera dot colours by connection state; the editor has no live state and uses `none`. */
+export const CAMERA_COLORS = { online: "#4fd1c5", degraded: "#f6c453", offline: "#e06c75", none: "#7f8a9c" };
+
 export function ring(ctx: Ctx, p: Pt, r: number, color: string, scale: number, w = 2) {
   ctx.beginPath();
   ctx.arc(p[0], p[1], r * scale, 0, Math.PI * 2);
@@ -386,7 +389,8 @@ export function drawCameras(ctx: Ctx, props: MapCanvasProps, scale: number) {
     if (cam.turn_point_px) ring(ctx, cam.turn_point_px, 12, "#a879f2", scale, 2);
     ctx.beginPath();
     ctx.arc(p[0], p[1], 9 * scale, 0, Math.PI * 2);
-    ctx.fillStyle = cam.state === "online" ? "#4fd1c5" : cam.state === "degraded" ? "#f6c453" : "#e06c75";
+    const state = (cam.state ?? "none") as keyof typeof CAMERA_COLORS;
+    ctx.fillStyle = CAMERA_COLORS[state] ?? CAMERA_COLORS.offline;
     ctx.fill();
     if (!props.hideIds) {
       ctx.fillStyle = "#435b55";
