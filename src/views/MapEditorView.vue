@@ -2,6 +2,7 @@
 import { defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import MapLibraryPanel from "./MapLibraryPanel.vue";
 import { api, type TableSeat } from "@/api/rest";
+import { seatLabel } from "@/api/tables";
 import { createEditorState } from "@/components/editor/editorState";
 import { ROLES } from "@/components/editor/editorTypes";
 import { TRACK_HIT_PX } from "@/lib/validate";
@@ -353,7 +354,7 @@ onUnmounted(() => {
                   <option v-if="selCamObj.table_id && !tableSeats.some(seat => seat.code === selCamObj?.table_id)"
                     :value="selCamObj.table_id">{{ selCamObj.table_id }}（既有桌號）</option>
                   <option v-for="seat in tableSeats" :key="seat.id" :value="seat.code">
-                    {{ seat.code }}{{ seat.name === seat.code ? "" : " · " + seat.name }}
+                    {{ seatLabel(seat) }}
                   </option>
                 </select>
               </label>

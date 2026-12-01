@@ -17,10 +17,7 @@ const search = ref("");
 const busy = ref(false);
 const message = ref("");
 
-const seatName = (code: string) => {
-  const seat = seats.value.find(row => row.code === code);
-  return seat ? seatLabel(seat) : `${code} 號桌`;
-};
+const seatName = (code: string) => seatLabel({ code });
 const visible = computed(() => {
   const start = new Date();
   start.setHours(0, 0, 0, 0);

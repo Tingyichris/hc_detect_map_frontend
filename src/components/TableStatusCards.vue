@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { SeatStatus } from "@/api/tables";
+import { seatLabel, type SeatStatus } from "@/api/tables";
 import { dateTime, money, orderNo } from "@/lib/format";
 
 defineProps<{ seats: SeatStatus[]; busy: boolean }>();
@@ -10,11 +10,10 @@ const emit = defineEmits<{ change: [SeatStatus] }>();
   <div class="table-cards">
     <article v-for="seat in seats" :key="seat.id" class="table-card" :class="{ open: seat.order }">
       <div class="card-heading">
-        <strong>{{ seat.name || seat.code }}</strong>
+        <strong>{{ seatLabel(seat) }}</strong>
         <span class="state">{{ seat.order ? "營業中" : "空桌" }}</span>
       </div>
       <small>
-        桌號 {{ seat.code }} ·
         <template v-if="seat.cameras.length">鏡頭 {{ seat.cameras.join("、") }}</template>
         <span v-else class="warn">尚未綁定鏡頭</span>
       </small>

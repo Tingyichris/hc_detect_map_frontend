@@ -12,7 +12,6 @@ export interface SeatOrder {
 export interface SeatStatus {
   id: number;
   code: string;
-  name: string;
   cameras: string[];
   order: SeatOrder | null;
 }
@@ -24,5 +23,4 @@ export async function seatStatus(): Promise<SeatStatus[]> {
   return res.json();
 }
 
-export const seatLabel = (seat: Pick<SeatStatus, "code" | "name">) =>
-  seat.name && seat.name !== seat.code ? `${seat.name}（${seat.code}）` : `${seat.code} 號桌`;
+export const seatLabel = (seat: Pick<SeatStatus, "code">) => `${seat.code} 號桌`;
