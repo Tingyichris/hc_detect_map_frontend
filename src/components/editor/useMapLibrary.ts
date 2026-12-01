@@ -45,5 +45,12 @@ export function useMapLibrary() {
     }
   }
 
-  return { mapId, mapName, tracks, trackId, activeTrack, load, createMap, updateTrack };
+  function addTrack(name: string) {
+    const track = blankTrack(name);
+    tracks.value = [...tracks.value, track];
+    trackId.value = track.id;
+    return track;
+  }
+
+  return { mapId, mapName, tracks, trackId, activeTrack, load, createMap, updateTrack, addTrack };
 }

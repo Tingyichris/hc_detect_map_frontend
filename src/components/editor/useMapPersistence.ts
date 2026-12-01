@@ -38,7 +38,7 @@ export function useMapPersistence(s: EditorState, ops: TrackOps, history: Editor
   const library = useMapLibrary();
   const {
     imageUrl, floorplanId, maps, selectedVersion, loadedVersion, path, renderPath, closed, tool,
-    floorplanWidth, floorplanHeight, beltSpeedMmS, pointScale, cameras, guideStep, selCam,
+    floorplanWidth, floorplanHeight, beltSpeedMmS, pointScale, cameras, selCam,
     coverageModel, coverageStats, pct,
   } = s;
   let appliedFloorplanWidth = 1920;
@@ -159,7 +159,6 @@ export function useMapPersistence(s: EditorState, ops: TrackOps, history: Editor
     ops.syncSpansBetweenCameras();
     selCam.value = null;
     tool.value = savedPath.length ? "edit" : "draw";
-    guideStep.value = imageUrl.value ? 2 : 1;
     history.clearHistory();
   }
 
@@ -180,6 +179,24 @@ export function useMapPersistence(s: EditorState, ops: TrackOps, history: Editor
   function rememberTrack() {
     const { track, cameras, _editor } = currentDocument();
     library.updateTrack({ track, cameras, _editor } as EditorTrackDoc);
+  }
+
+  /** The whole map (every track) as saved: the active track is written back first. */
+  function fullDocument() {
+    rememberTrack();
+    const tracks = library.tracks.value;
+    const primary = tracks[0];
+    return {
+      ...currentDocument(), track: primary.track, cameras: primary.cameras, _editor: primary._editor,
+      map_id: library.mapId.value,
+      map_name: library.mapName.value.trim() || "未命名地圖",
+      tracks,
+    };
+  }
+
+  function addTrack() {
+    rememberTrack();
+    applyTrack(library.addTrack(`軌道 ${library.tracks.value.length + 1}`));
   }
 
   function newMap() {
@@ -241,30 +258,6 @@ export function useMapPersistence(s: EditorState, ops: TrackOps, history: Editor
   // WI-11: the steps, always visible, instead of only telling the operator at save time.
   const steps = computed(() => buildSteps(valInput.value, !!imageUrl.value));
   const blocking = computed(() => blockingMessage(valInput.value));
-  const guideSteps = computed(() => [
-    { n: 1, label: "準備底圖", done: steps.value[0].done, disabled: false },
-    { n: 2, label: "描繪軌道", done: steps.value[1].done, disabled: false },
-    { n: 3, label: "放置鏡頭", done: steps.value[2].done, disabled: !steps.value[1].done },
-    { n: 4, label: "設定鏡頭", done: steps.value[3].done, disabled: !steps.value[2].done },
-  ]);
-  const currentStepReady = computed(() => {
-    if (guideStep.value === 1) return true;
-    if (guideStep.value === 2) return steps.value[1].done;
-    if (guideStep.value === 3) return steps.value[2].done;
-    if (guideStep.value === 4) return steps.value[3].done;
-    return !blocking.value;
-  });
-  function goGuideStep(n: number) {
-    const target = guideSteps.value[n - 1];
-    if (!target || target.disabled) return;
-    guideStep.value = n;
-    if (n === 2) tool.value = path.value.length >= 3 ? "edit" : "draw";
-    if (n >= 3 && n <= 4) {
-      tool.value = "camera";
-      if (n === 4 && !selCam.value && cameras.value.length) selCam.value = cameras.value[0].id;
-    }
-  }
-
   // Returns false when the operator cancels one of the pre-save warnings.
   function confirmWarnings(): boolean {
     // WI-12: an auto-seeded span is a guess, not a measurement. Make the operator look at every
@@ -310,23 +303,16 @@ export function useMapPersistence(s: EditorState, ops: TrackOps, history: Editor
       return;
     }
     if (!confirmWarnings()) return;
-    rememberTrack();
-    const tracks = library.tracks.value;
+    const doc = fullDocument();
+    const tracks = doc.tracks;
     if (tracks.some(({ track }) => track.path_px.length < (track.closed ? 3 : 2))) {
       alert("有軌道尚未畫完，請完成或刪除後再儲存。");
       return;
     }
-    const primary = tracks[0];
-    if (primary.track.path_px.length < 3) {
+    if (tracks[0].track.path_px.length < 3) {
       alert("主軌道至少需要 3 個點。");
       return;
     }
-    const doc = {
-      ...currentDocument(), track: primary.track, cameras: primary.cameras, _editor: primary._editor,
-      map_id: library.mapId.value,
-      map_name: library.mapName.value.trim() || "未命名地圖",
-      tracks,
-    };
     // WI-9 (D-5): a failed POST used to reject silently — the operator saw nothing and could
     // not tell "saved" from "backend is down". Never leave the editor state changed on failure.
     let version: number;
@@ -362,6 +348,6 @@ export function useMapPersistence(s: EditorState, ops: TrackOps, history: Editor
 
   return {
     onFile, resizeFloorplan, loadCurrent, refreshMaps, loadSelectedMap, activateLoadedMap, save, steps, blocking,
-    guideSteps, currentStepReady, goGuideStep, library, newMap, selectTrack, removeTrack,
+    library, newMap, selectTrack, removeTrack, addTrack, applyMap, fullDocument,
   };
 }

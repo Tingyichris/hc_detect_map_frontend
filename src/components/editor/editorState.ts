@@ -24,8 +24,10 @@ export function createEditorState() {
   const pointScale = ref(1);
   const cameras = ref<Cam[]>([]);
   const cameraSources = ref<CameraInfo[]>([]);
-  const guideStep = ref(1);
   const hideIds = ref(false);
+  const showSegmentLengths = ref(true);
+  const showTableIds = ref(true);
+  const imageOpacity = ref(1);
   const showDirection = ref(true);
   const coverageOn = ref(false);
   const mapRef = ref<InstanceType<typeof MapCanvas> | null>(null);
@@ -84,12 +86,13 @@ export function createEditorState() {
   const selCamObj = computed(() => cameras.value.find((c) => c.id === selCam.value) ?? null);
   const zoneCount = computed(() => selCamObj.value?.pickup_zone_px?.length ?? 0);
   const pickMode = ref<PickMode>("span");
-  watch(selCam, () => (pickMode.value = "span"));
+  const toolPickMode = (): PickMode => (tool.value === "zone" ? "zone" : tool.value === "turn" ? "turn" : "span");
+  watch([selCam, tool], () => (pickMode.value = toolPickMode()));
 
   return {
     imageUrl, floorplanId, maps, selectedVersion, loadedVersion, path, tool, renderPath, canvasPath,
     closed, floorplanWidth, floorplanHeight, beltSpeedMmS, pointScale, cameras, cameraSources,
-    guideStep, hideIds, showDirection, coverageOn, mapRef, classColors, selVertex, selCam,
+    hideIds, showSegmentLengths, showTableIds, imageOpacity, showDirection, coverageOn, mapRef, classColors, selVertex, selCam,
     hoverVertex, hoverCam, hoverSeg, rubber, snapClose, trackMiss, view, panHeld, undoStack,
     redoStack, dupIds, coverageModel, coverageStats, pct, selCamObj, zoneCount, pickMode,
   };

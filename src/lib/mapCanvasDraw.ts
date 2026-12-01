@@ -7,6 +7,7 @@ export type CanvasCamera = {
   id: string;
   marker_px?: Pt;
   role?: string;
+  table_id?: string;
   state?: string;
   view_span_px?: Pt[];
   counting_point_px?: Pt;
@@ -33,6 +34,8 @@ export interface MapCanvasProps {
   hoverCameraId?: string | null;
   hoverSeg?: Pt | null;
   hideIds?: boolean;
+  showTableIds?: boolean; // editor: bound table number under each camera
+  imageOpacity?: number; // editor: floorplan opacity, 0..1
   showDirection?: boolean;
   drawing?: boolean; // draw tool active: render open + show rubber band to `rubber`
   rubber?: Pt | null;
@@ -390,7 +393,21 @@ export function drawCameras(ctx: Ctx, props: MapCanvasProps, scale: number) {
       ctx.font = `${11 * scale}px system-ui`;
       ctx.fillText(cam.id, p[0] + 12 * scale, p[1] + 4 * scale);
     }
+    if (props.showTableIds && cam.table_id) drawTableTag(ctx, p, `${cam.table_id} 號桌`, scale);
   }
+}
+
+function drawTableTag(ctx: Ctx, p: Pt, text: string, scale: number) {
+  ctx.font = `600 ${11 * scale}px system-ui`;
+  const width = ctx.measureText(text).width + 10 * scale;
+  const x = p[0] - width / 2;
+  const y = p[1] + 13 * scale;
+  ctx.fillStyle = "#146c59";
+  ctx.beginPath();
+  ctx.roundRect(x, y, width, 16 * scale, 4 * scale);
+  ctx.fill();
+  ctx.fillStyle = "#fff";
+  ctx.fillText(text, x + 5 * scale, y + 12 * scale);
 }
 
 // plates (dashboard live feed); plates closer than 18 px fan out around their shared point

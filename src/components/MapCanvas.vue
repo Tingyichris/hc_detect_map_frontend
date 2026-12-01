@@ -87,7 +87,10 @@ function drawStatic(ctx: CanvasRenderingContext2D, c: HTMLCanvasElement, scale: 
   setWorldTransform(ctx);
   if (img.value) {
     const world = worldSize();
+    ctx.save();
+    ctx.globalAlpha = props.imageOpacity ?? 1;
     ctx.drawImage(img.value, 0, 0, world.width, world.height);
+    ctx.restore();
   }
   for (const geometry of otherGeometry.value) {
     ctx.save();
@@ -218,6 +221,8 @@ onMounted(() => {
       props.hoverCameraId,
       props.hoverSeg,
       props.hideIds,
+      props.showTableIds,
+      props.imageOpacity,
       props.showDirection,
       props.drawing,
       props.rubber,

@@ -3,7 +3,7 @@ import type { Pt } from "@/lib/trackGeometry";
 import type { EditorState } from "./editorState";
 import type { EditorHistory } from "./useEditorHistory";
 import type { TrackOps } from "./useTrackOps";
-import type { Cam } from "./editorTypes";
+import { TOOLS, type Cam } from "./editorTypes";
 
 export function useEditorEdits(
   s: EditorState,
@@ -86,10 +86,11 @@ export function useEditorEdits(
     c.table_id = code || undefined;
     c.t_id = id;
   }
-  function toggleClosed(ev: Event) {
+  function setClosed(value: boolean) {
+    if (closed.value === value) return;
     const anchors = ops.captureCameraAnchors();
     pushHistory();
-    closed.value = (ev.target as HTMLInputElement).checked;
+    closed.value = value;
     ops.restoreCameraAnchors(anchors);
   }
   function editVertexCoord(i: number, axis: 0 | 1, ev: Event) {
@@ -140,9 +141,10 @@ export function useEditorEdits(
     } else if (ev.key === "Delete" || ev.key === "Backspace") {
       if (selVertex.value !== null) removeVertex(selVertex.value);
       else if (selCam.value !== null) removeCamera(selCam.value);
-    } else if (ev.key === "1") tool.value = "draw";
-    else if (ev.key === "2") tool.value = "edit";
-    else if (ev.key === "3") tool.value = "camera";
+    } else if (!ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+      const shortcut = TOOLS.find((item) => item.key === ev.key.toLowerCase());
+      if (shortcut) tool.value = shortcut.id;
+    }
   }
   function onKeyUp(ev: KeyboardEvent) {
     if (ev.code === "Space") panHeld.value = false;
@@ -150,7 +152,7 @@ export function useEditorEdits(
 
   return {
     setStart, reversePath, removeVertex, removeCamera, confirmSpan,
-    clearZone, clearTurnPoint, renameCam, setRole, setTableId, toggleClosed, editVertexCoord, clearPath, clearCameras,
+    clearZone, clearTurnPoint, renameCam, setRole, setTableId, setClosed, editVertexCoord, clearPath, clearCameras,
     onKey, onKeyUp,
   };
 }

@@ -9,7 +9,7 @@ import { useTrackDrawing } from "./useTrackDrawing";
 
 export function useEditorPointer(s: EditorState, ops: TrackOps, history: EditorHistory) {
   const {
-    path, cameras, tool, guideStep, view, panHeld, selVertex, selCam, selCamObj, pickMode,
+    path, cameras, tool, view, panHeld, selVertex, selCam, selCamObj, pickMode,
     hoverVertex, hoverCam, hoverSeg, rubber, trackMiss,
   } = s;
   const { pushHistory } = history;
@@ -100,9 +100,8 @@ export function useEditorPointer(s: EditorState, ops: TrackOps, history: EditorH
     }
     const cam = selCamObj.value;
     if (cam && pickOnSelectedCamera(cam, t)) return;
-    // Step 4 is for configuring existing cameras only.  Do not create a new
-    // camera when the operator clicks an empty part of the map.
-    if (guideStep.value === 4) return;
+    // Only the camera tool creates cameras; zone / turn only configure the selected one.
+    if (tool.value !== "camera") return;
     pushHistory();
     const id = ops.nextCamId();
     cameras.value = [...cameras.value, { id, marker_px: ops.slideOnTrack(t.p) ?? t.p, role: "table" }];
@@ -113,6 +112,16 @@ export function useEditorPointer(s: EditorState, ops: TrackOps, history: EditorH
   }
 
   function editDown(t: { p: Pt; k: number }, r: number) {
+    const cam = selCamObj.value;
+    const spanEnd = cam ? hitEnd(cam.view_span_px, t.p, r) : null;
+    const zoneEnd = cam ? hitEnd(cam.pickup_zone_px, t.p, r) : null;
+    if (cam && (spanEnd !== null || zoneEnd !== null)) {
+      drag = spanEnd !== null
+        ? { kind: "span", id: cam.id, idx: spanEnd }
+        : { kind: "zone", id: cam.id, idx: zoneEnd as number };
+      armed = true;
+      return;
+    }
     const vi = ops.hitVertex(t.p, r);
     if (vi !== null) {
       selVertex.value = vi;
@@ -121,28 +130,51 @@ export function useEditorPointer(s: EditorState, ops: TrackOps, history: EditorH
       armed = true;
       return;
     }
+    const cid = ops.hitCamera(t.p, r);
+    if (cid) {
+      selCam.value = cid;
+      selVertex.value = null;
+      drag = { kind: "camera", id: cid };
+      armed = true;
+      return;
+    }
     const seg = ops.hitSegment(t.p, r);
     if (seg) {
-      drag = { kind: "segment", index: seg.index, last: t.p, at: seg.at, moved: false };
+      drag = { kind: "segment", index: seg.index, last: t.p, moved: false };
       selCam.value = null;
       return;
     }
     selVertex.value = null;
+    selCam.value = null;
+  }
+
+  // insert tool: a click on a segment adds a corner there, which can be dragged right away
+  function insertDown(t: { p: Pt; k: number }, r: number) {
+    const seg = ops.hitSegment(t.p, r);
+    if (!seg) return;
+    pushHistory();
+    const next = [...path.value];
+    next.splice(seg.index, 0, seg.at);
+    ops.setPathKeepingCameraAnchors(next);
+    selVertex.value = seg.index;
+    selCam.value = null;
+    drag = { kind: "vertex", i: seg.index };
   }
 
   function onDown(ev: MouseEvent) {
-    if (ev.button === 2 || panHeld.value || ev.button === 1) {
+    const panTool = tool.value === "pan" || tool.value === "floorplan";
+    if (ev.button === 2 || panHeld.value || ev.button === 1 || panTool) {
       ev.preventDefault();
       panning = { x: ev.clientX, y: ev.clientY };
       return;
     }
-    if (guideStep.value < 2 || guideStep.value > 4) return;
     if (ev.button !== 0) return;
     const t = ops.toWorld(ev);
     if (!t) return;
     const r = HIT_PX * t.k;
-    if (tool.value === "camera") return cameraDown(t, r);
+    if (tool.value === "camera" || tool.value === "zone" || tool.value === "turn") return cameraDown(t, r);
     if (tool.value === "edit") return editDown(t, r);
+    if (tool.value === "insert") return insertDown(t, r);
     drag = drawing.drawDown(t, ev.shiftKey);
     armed = drag !== null;
   }
@@ -194,18 +226,14 @@ export function useEditorPointer(s: EditorState, ops: TrackOps, history: EditorH
   // hover feedback (no button held)
   function hover(t: { p: Pt; k: number }, shift: boolean) {
     const r = HIT_PX * t.k;
-    if (tool.value === "camera") {
-      hoverCam.value = ops.hitCamera(t.p, r);
-      hoverVertex.value = null;
-      hoverSeg.value = null;
-      rubber.value = null;
-    } else if (tool.value === "edit") {
-      const vi = ops.hitVertex(t.p, r);
-      hoverVertex.value = vi;
-      hoverSeg.value = vi === null ? (ops.hitSegment(t.p, r)?.at ?? null) : null;
-      hoverCam.value = null;
-      rubber.value = null;
-    } else drawing.drawHover(t, shift);
+    if (tool.value === "draw") return drawing.drawHover(t, shift);
+    rubber.value = null;
+    const cameraTool = ["camera", "zone", "turn", "edit"].includes(tool.value);
+    const vi = tool.value === "edit" ? ops.hitVertex(t.p, r) : null;
+    hoverVertex.value = vi;
+    hoverCam.value = cameraTool && vi === null ? ops.hitCamera(t.p, r) : null;
+    const segTool = tool.value === "edit" || tool.value === "insert";
+    hoverSeg.value = segTool && vi === null && !hoverCam.value ? (ops.hitSegment(t.p, r)?.at ?? null) : null;
   }
 
   function onMove(ev: MouseEvent) {
@@ -225,13 +253,6 @@ export function useEditorPointer(s: EditorState, ops: TrackOps, history: EditorH
   }
 
   function onUp() {
-    if (drag?.kind === "segment" && !drag.moved) {
-      pushHistory();
-      const next = [...path.value];
-      next.splice(drag.index, 0, drag.at);
-      ops.setPathKeepingCameraAnchors(next);
-      selVertex.value = drag.index;
-    }
     panning = null;
     drag = null;
     armed = false;
