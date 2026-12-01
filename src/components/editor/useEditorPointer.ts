@@ -9,7 +9,7 @@ import { useTrackDrawing } from "./useTrackDrawing";
 
 export function useEditorPointer(s: EditorState, ops: TrackOps, history: EditorHistory) {
   const {
-    path, cameras, tool, view, panHeld, selVertex, selCam, selCamObj, pickMode,
+    path, cameras, tool, view, panHeld, selVertex, selCam, selCamObj,
     hoverVertex, hoverCam, hoverSeg, rubber, trackMiss,
   } = s;
   const { pushHistory } = history;
@@ -25,70 +25,16 @@ export function useEditorPointer(s: EditorState, ops: TrackOps, history: EditorH
     trackMissT = setTimeout(() => (trackMiss.value = false), 900);
   }
 
-  // camera sub-mode: a camera is selected -> canvas clicks pick / drag its on-track points.
-  // pickMode selects which: view_span (2) -> counting_point (1) -> pickup_zone (2, optional).
-  // Returns true when the click was consumed.
-  function pickOnSelectedCamera(cam: Cam, t: { p: Pt; k: number }): boolean {
-    const snapped = ops.trackSnap(t.p, TRACK_HIT_PX * t.k);
-    if (pickMode.value === "turn") {
-      if (snapped) {
-        pushHistory();
-        cam.turn_point_px = snapped.pt;
-      } else flashTrackMiss();
-      return true;
-    }
-    const spEp = hitEnd(cam.view_span_px, t.p, HIT_PX * t.k);
-    if (spEp !== null) {
-      drag = { kind: "span", id: cam.id, idx: spEp };
-      armed = true;
-      return true;
-    }
-    const zEp = hitEnd(cam.pickup_zone_px, t.p, HIT_PX * t.k);
-    if (zEp !== null) {
-      drag = { kind: "zone", id: cam.id, idx: zEp };
-      armed = true;
-      return true;
-    }
-    const sp = cam.view_span_px ?? [];
-    if (pickMode.value === "count") {
-      if (sp.length === 2 && snapped) {
-        const cp = ops.pointInSpan(cam, snapped.pt); // constrained to the span arc (WI-3)
-        if (cp) ((pushHistory(), (cam.counting_point_px = cp)));
-      } else if (!snapped) flashTrackMiss();
-      return true;
-    }
-    if (pickMode.value === "zone") {
-      if (snapped) {
-        pushHistory();
-        const z = cam.pickup_zone_px ?? [];
-        cam.pickup_zone_px = z.length >= 2 ? [snapped.pt] : [...z, snapped.pt];
-      } else flashTrackMiss();
-      return true;
-    }
-    // pickMode === "span"
-    if (snapped && cam.span_auto) {
-      // WI-12: an auto span is only a suggestion. Clicking the track in span mode means
-      // "I'll place it myself" — start a fresh pair rather than dropping a new camera.
-      pushHistory();
-      cam.view_span_px = [snapped.pt];
-      cam.span_auto = false;
-      return true;
-    }
-    if (snapped && sp.length < 2) {
-      pushHistory();
-      cam.view_span_px = [...sp, snapped.pt];
-      cam.span_auto = false; // WI-12: hand-placed points are confirmed by definition
-      if (cam.view_span_px.length === 2) pickMode.value = "count"; // auto-advance
-      return true;
-    }
-    if (!snapped && sp.length < 2) {
-      flashTrackMiss(); // still placing the span -> off-track click is a miss, not a new camera
-      return true;
-    }
-    // span already complete + click well off the track -> drop a new camera
-    return false;
+  /** Track point under a click, or null after flashing "click on the track". */
+  function onTrack(t: { p: Pt; k: number }): Pt | null {
+    const snapped = ops.trackSnap(t.p, TRACK_HIT_PX * 2 * t.k);
+    if (!snapped) flashTrackMiss();
+    return snapped?.pt ?? null;
   }
 
+  // camera / turn tools: a click on a camera selects and drags it. The camera tool adds a
+  // camera only when the click lands on the track, so a stray click elsewhere is not pulled
+  // onto the track unnoticed; the turn tool sets the selected camera's turn point.
   function cameraDown(t: { p: Pt; k: number }, r: number) {
     const cid = ops.hitCamera(t.p, r);
     if (cid) {
@@ -98,13 +44,17 @@ export function useEditorPointer(s: EditorState, ops: TrackOps, history: EditorH
       armed = true;
       return;
     }
-    const cam = selCamObj.value;
-    if (cam && pickOnSelectedCamera(cam, t)) return;
-    // Only the camera tool creates cameras; zone / turn only configure the selected one.
-    if (tool.value !== "camera") return;
+    if (tool.value === "turn") {
+      const cam = selCamObj.value;
+      const at = cam ? onTrack(t) : null;
+      if (cam && at) ((pushHistory(), (cam.turn_point_px = at)));
+      return;
+    }
+    const at = onTrack(t);
+    if (!at) return;
     pushHistory();
     const id = ops.nextCamId();
-    cameras.value = [...cameras.value, { id, marker_px: ops.slideOnTrack(t.p) ?? t.p, role: "table" }];
+    cameras.value = [...cameras.value, { id, marker_px: at, role: "table" }];
     ops.syncSpansBetweenCameras();
     selCam.value = id;
     selVertex.value = null;
@@ -114,11 +64,8 @@ export function useEditorPointer(s: EditorState, ops: TrackOps, history: EditorH
   function editDown(t: { p: Pt; k: number }, r: number) {
     const cam = selCamObj.value;
     const spanEnd = cam ? hitEnd(cam.view_span_px, t.p, r) : null;
-    const zoneEnd = cam ? hitEnd(cam.pickup_zone_px, t.p, r) : null;
-    if (cam && (spanEnd !== null || zoneEnd !== null)) {
-      drag = spanEnd !== null
-        ? { kind: "span", id: cam.id, idx: spanEnd }
-        : { kind: "zone", id: cam.id, idx: zoneEnd as number };
+    if (cam && spanEnd !== null) {
+      drag = { kind: "span", id: cam.id, idx: spanEnd };
       armed = true;
       return;
     }
@@ -172,7 +119,7 @@ export function useEditorPointer(s: EditorState, ops: TrackOps, history: EditorH
     const t = ops.toWorld(ev);
     if (!t) return;
     const r = HIT_PX * t.k;
-    if (tool.value === "camera" || tool.value === "zone" || tool.value === "turn") return cameraDown(t, r);
+    if (tool.value === "camera" || tool.value === "turn") return cameraDown(t, r);
     if (tool.value === "edit") return editDown(t, r);
     if (tool.value === "insert") return insertDown(t, r);
     drag = drawing.drawDown(t, ev.shiftKey);
@@ -209,17 +156,13 @@ export function useEditorPointer(s: EditorState, ops: TrackOps, history: EditorH
         ops.syncSpansBetweenCameras();
       }
     } else {
-      // span / zone endpoint: slide it along the track (always snapped, no tolerance)
+      // span endpoint: slide it along the track (always snapped, no tolerance)
       const c = cameras.value.find((x) => x.id === d.id);
       const on = ops.slideOnTrack(p);
-      const arr = d.kind === "span" ? c?.view_span_px : c?.pickup_zone_px;
-      if (!c || !arr || !on) return;
-      const nu = arr.map((v, i) => (i === d.idx ? on : v));
-      if (d.kind === "span") {
-        c.view_span_px = nu;
-        c.span_auto = false; // WI-12: adjusting an endpoint is a human confirming the span
-        ops.syncSpansBetweenCameras();
-      } else c.pickup_zone_px = nu;
+      if (!c?.view_span_px || !on) return;
+      c.view_span_px = c.view_span_px.map((v, i) => (i === d.idx ? on : v));
+      c.span_auto = false; // WI-12: adjusting an endpoint is a human confirming the span
+      ops.syncSpansBetweenCameras();
     }
   }
 
@@ -228,7 +171,7 @@ export function useEditorPointer(s: EditorState, ops: TrackOps, history: EditorH
     const r = HIT_PX * t.k;
     if (tool.value === "draw") return drawing.drawHover(t, shift);
     rubber.value = null;
-    const cameraTool = ["camera", "zone", "turn", "edit"].includes(tool.value);
+    const cameraTool = ["camera", "turn", "edit"].includes(tool.value);
     const vi = tool.value === "edit" ? ops.hitVertex(t.p, r) : null;
     hoverVertex.value = vi;
     hoverCam.value = cameraTool && vi === null ? ops.hitCamera(t.p, r) : null;

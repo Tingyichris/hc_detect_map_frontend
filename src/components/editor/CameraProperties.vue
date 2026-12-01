@@ -3,9 +3,22 @@ import { computed } from "vue";
 import { seatLabel } from "@/api/tables";
 import { useEditor } from "./useEditorContext";
 
-const { state, edits, tables, tableSeats, seatsUnavailable } = useEditor();
-const { selCamObj: camera, cameraSources, dupIds, tool } = state;
-const piGroups = computed(() => [...new Set(cameraSources.value.map((source) => source.pi_id || "舊版"))]);
+const { state, edits, io, tables, tableSeats, seatsUnavailable } = useEditor();
+const { selCamObj: camera, cameras, cameraSources, dupIds, tool } = state;
+
+// Sources another camera of this map already uses, on any of its tracks.
+const boundElsewhere = computed(() => {
+  const others = [
+    ...cameras.value,
+    ...io.library.tracks.value.filter((track) => track.id !== io.library.trackId.value).flatMap((track) => track.cameras),
+  ].filter((other) => other !== camera.value);
+  return new Set(others.map((other) => other.source_id).filter(Boolean));
+});
+// Online and free sources, plus the one this camera already uses even if it went offline.
+const sources = computed(() => cameraSources.value.filter((source) =>
+  source.source_id === camera.value?.source_id
+  || (source.state === "online" && !boundElsewhere.value.has(source.source_id))));
+const piGroups = computed(() => [...new Set(sources.value.map((source) => source.pi_id || "舊版"))]);
 const unknownTable = computed(() =>
   camera.value?.table_id && !tableSeats.value.some((seat) => seat.code === camera.value?.table_id));
 </script>
@@ -21,11 +34,12 @@ const unknownTable = computed(() =>
       <select v-model="camera.source_id">
         <option :value="undefined">尚未指定</option>
         <optgroup v-for="pi in piGroups" :key="pi" :label="pi">
-          <option v-for="source in cameraSources.filter((item) => (item.pi_id || '舊版') === pi)" :key="source.source_id" :value="source.source_id">
-            {{ source.camera_id }} · {{ source.state === "online" ? "在線" : "離線" }}
+          <option v-for="source in sources.filter((item) => (item.pi_id || '舊版') === pi)" :key="source.source_id" :value="source.source_id">
+            {{ source.camera_id }}{{ source.state === "online" ? "" : "（離線）" }}
           </option>
         </optgroup>
       </select>
+      <small>只列出在線、而且還沒被其他鏡頭使用的來源。</small>
     </label>
     <label class="me-field"><span>鏡頭用途</span>
       <select :value="camera.role" @change="edits.setRole(camera, $event)">
@@ -41,19 +55,13 @@ const unknownTable = computed(() =>
       </select>
       <small v-if="seatsUnavailable" class="me-warn">無法載入桌位，已保留既有設定。</small>
     </label>
-    <div class="me-field"><span>取貨區</span>
-      <div class="me-inline">
-        <b>{{ camera.pickup_zone_px?.length === 2 ? "已設定" : "未設定（沿用整個視野）" }}</b>
-        <button type="button" :class="{ on: tool === 'zone' }" @click="tool = 'zone'">設定</button>
-        <button v-if="camera.pickup_zone_px?.length" type="button" @click="edits.clearZone(camera.id)">清除</button>
-      </div>
-    </div>
     <div class="me-field"><span>轉彎點</span>
       <div class="me-inline">
         <b>{{ camera.turn_point_px ? "已設定" : "未設定" }}</b>
         <button type="button" :class="{ on: tool === 'turn' }" @click="tool = 'turn'">設定</button>
         <button v-if="camera.turn_point_px" type="button" @click="edits.clearTurnPoint(camera.id)">清除</button>
       </div>
+      <small>軌道在這台鏡頭之後轉彎離開桌邊時才需要；轉彎後到下一台鏡頭之間不算任何桌的拿取。</small>
     </div>
     <p v-if="camera.span_auto" class="me-note">
       視野範圍是自動預設的，請拖曳兩端確認實際範圍。

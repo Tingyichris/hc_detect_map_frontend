@@ -1,10 +1,10 @@
 // All reactive state of the map editor, shared by the editor composables.
-import { computed, reactive, ref, watch } from "vue";
+import { computed, reactive, ref } from "vue";
 import type MapCanvas from "@/components/MapCanvas.vue";
 import type { CameraInfo, MapSummary } from "@/api/rest";
 import { TrackGeometry, type Pt } from "@/lib/trackGeometry";
 import { buildArcs, coverAt } from "@/lib/coverage";
-import type { Cam, PickMode, Snapshot, Tool } from "./editorTypes";
+import type { Cam, Snapshot, Tool } from "./editorTypes";
 
 export function createEditorState() {
   const imageUrl = ref<string | null>(null);
@@ -84,17 +84,13 @@ export function createEditorState() {
     coverageStats.value.total ? Math.round((v / coverageStats.value.total) * 100) : 0;
 
   const selCamObj = computed(() => cameras.value.find((c) => c.id === selCam.value) ?? null);
-  const zoneCount = computed(() => selCamObj.value?.pickup_zone_px?.length ?? 0);
-  const pickMode = ref<PickMode>("span");
-  const toolPickMode = (): PickMode => (tool.value === "zone" ? "zone" : tool.value === "turn" ? "turn" : "span");
-  watch([selCam, tool], () => (pickMode.value = toolPickMode()));
 
   return {
     imageUrl, floorplanId, maps, selectedVersion, loadedVersion, path, tool, renderPath, canvasPath,
     closed, floorplanWidth, floorplanHeight, beltSpeedMmS, pointScale, cameras, cameraSources,
     hideIds, showSegmentLengths, showTableIds, imageOpacity, showDirection, coverageOn, mapRef, classColors, selVertex, selCam,
     hoverVertex, hoverCam, hoverSeg, rubber, snapClose, trackMiss, view, panHeld, undoStack,
-    redoStack, dupIds, coverageModel, coverageStats, pct, selCamObj, zoneCount, pickMode,
+    redoStack, dupIds, coverageModel, coverageStats, pct, selCamObj,
   };
 }
 

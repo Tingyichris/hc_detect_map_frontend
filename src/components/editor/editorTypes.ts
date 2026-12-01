@@ -18,10 +18,8 @@ export type Cam = {
 };
 export type Snapshot = { path: Pt[]; cameras: Cam[]; closed: boolean };
 // pan: left-drag moves the view · edit: select / drag points and cameras · insert: click a
-// segment to add a corner · zone / turn: place the selected camera's pickup zone / turn point
-export type Tool = "pan" | "edit" | "draw" | "insert" | "camera" | "zone" | "turn" | "floorplan";
-// which on-track thing a canvas click in the camera sub-mode places
-export type PickMode = "span" | "count" | "zone" | "turn";
+// segment to add a corner · turn: place the selected camera's turn point
+export type Tool = "pan" | "edit" | "draw" | "insert" | "camera" | "turn" | "floorplan";
 export type CameraAnchorS = {
   cam: Cam;
   span?: number[];
@@ -32,13 +30,13 @@ export type Drag =
   | { kind: "vertex"; i: number }
   | { kind: "segment"; index: number; last: Pt; moved: boolean }
   | { kind: "camera"; id: string }
-  | { kind: "span"; id: string; idx: number }
-  | { kind: "zone"; id: string; idx: number };
+  | { kind: "span"; id: string; idx: number };
 
 export const ROLES = ["table", "source"];
 
-/** The tool rail, top to bottom; `key` is the keyboard shortcut. */
-export const TOOLS: Array<{ id: Tool; label: string; icon: string; key: string; hint: string }> = [
+/** Editor tools, top to bottom in the rail; `key` is the keyboard shortcut. `rail: false`
+ *  tools are opened from the camera panel instead of the rail. */
+export const TOOLS: Array<{ id: Tool; label: string; icon: string; key: string; hint: string; rail?: boolean }> = [
   { id: "pan", label: "拖曳畫布", icon: "✥", key: "h",
     hint: "按住左鍵拖曳地圖；滾輪縮放。任何工具下都可以用右鍵或空白鍵拖曳。" },
   { id: "edit", label: "選取調整", icon: "➤", key: "v",
@@ -48,11 +46,9 @@ export const TOOLS: Array<{ id: Tool; label: string; icon: string; key: string; 
   { id: "insert", label: "插入點", icon: "＋", key: "i",
     hint: "點在軌道線段上，會在該位置加入一個轉角，可以直接拖曳。" },
   { id: "camera", label: "放置鏡頭", icon: "◉", key: "c",
-    hint: "沿輸送帶順序點選鏡頭位置；鏡頭會吸附到軌道上，可拖曳移動。" },
-  { id: "zone", label: "設定取貨區", icon: "▭", key: "z",
-    hint: "先點選一台鏡頭，再在軌道上點兩下框出取貨區；不設則沿用整個視野範圍。" },
-  { id: "turn", label: "設定轉彎點", icon: "↱", key: "t",
-    hint: "先點選一台鏡頭，再點這台鏡頭之後軌道上的轉彎位置。" },
+    hint: "點在軌道線上新增鏡頭（點在軌道外不會新增）；拖曳鏡頭會沿軌道移動。" },
+  { id: "turn", label: "設定轉彎點", icon: "↱", key: "t", rail: false,
+    hint: "點這台鏡頭之後軌道上的轉彎位置；轉彎後到下一台鏡頭之間不算任何桌的拿取。" },
   { id: "floorplan", label: "調整底圖", icon: "▣", key: "b",
     hint: "在右側更換底圖、調整尺寸與透明度；此時拖曳只會移動畫面。" },
 ];

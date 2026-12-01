@@ -238,16 +238,7 @@ export function useMapPersistence(s: EditorState, ops: TrackOps, history: Editor
       tool.value = "edit";
       history.clearHistory();
     } catch (e) {
-      alert(`載入地圖版本失敗。\n\n錯誤:${errText(e)}`);
-    }
-  }
-  async function activateLoadedMap() {
-    if (!loadedVersion.value) return;
-    try {
-      await api.activateMap(loadedVersion.value);
-      await refreshMaps();
-    } catch (e) {
-      alert(`啟用 v${loadedVersion.value} 失敗。\n\n錯誤:${errText(e)}`);
+      alert(`載入地圖失敗。\n\n錯誤:${errText(e)}`);
     }
   }
 
@@ -331,23 +322,20 @@ export function useMapPersistence(s: EditorState, ops: TrackOps, history: Editor
       return;
     }
     if (tracks.length > 1) {
-      alert(`已儲存多軌地圖 v${version}。目前僅能啟用單軌地圖做即時追蹤。`);
+      alert("已儲存。這張地圖有多條軌道，目前只有單軌地圖能設為使用中。");
       return;
     }
-    if (!confirm(`已存為 v${version}。要立即啟用嗎?(會通知 fusion server 重載)`)) return;
+    if (!confirm("已儲存。要把這張地圖設為使用中嗎？即時追蹤會改用這張地圖，盤子會重新開始追蹤。")) return;
     try {
       await api.activateMap(version);
       await refreshMaps();
     } catch (e) {
-      alert(
-        `v${version} 已儲存,但「啟用」失敗 — fusion server 仍在使用舊地圖。\n` +
-          `可稍後重新啟用該版本。\n\n原因:${errText(e)}`,
-      );
+      alert(`地圖已儲存，但設為使用中失敗，即時追蹤仍使用原本的地圖。可以稍後在地圖列表再設定。\n\n原因:${errText(e)}`);
     }
   }
 
   return {
-    onFile, resizeFloorplan, loadCurrent, refreshMaps, loadSelectedMap, activateLoadedMap, save, steps, blocking,
+    onFile, resizeFloorplan, loadCurrent, refreshMaps, loadSelectedMap, save, steps, blocking,
     library, newMap, selectTrack, removeTrack, addTrack, applyMap, fullDocument,
   };
 }

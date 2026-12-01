@@ -7,7 +7,7 @@ const { state, notice } = useEditor();
 const { tool, view, path, cameras, trackMiss, selCamObj } = state;
 const hint = computed(() => {
   if (trackMiss.value) return "請點在軌道線上。";
-  if ((tool.value === "zone" || tool.value === "turn") && !selCamObj.value) return "請先點選一台鏡頭。";
+  if (tool.value === "turn" && !selCamObj.value) return "請先點選一台鏡頭。";
   return TOOLS.find((item) => item.id === tool.value)?.hint ?? "";
 });
 const label = computed(() => TOOLS.find((item) => item.id === tool.value)?.label ?? "");

@@ -1,19 +1,9 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import type { MapSummary } from "@/api/rest";
 
-type Version = { version: number; active: boolean; map_id?: string; map_name?: string };
-const props = defineProps<{ maps: Version[] }>();
-const emit = defineEmits<{ create: []; open: [number]; refresh: []; remove: [Version] }>();
-const groups = computed(() => {
-  const grouped = new Map<string, Version[]>();
-  for (const version of [...props.maps].sort((a, b) => b.version - a.version)) {
-    const id = version.map_id || "legacy";
-    const versions = grouped.get(id) || [];
-    versions.push(version);
-    grouped.set(id, versions);
-  }
-  return [...grouped.entries()];
-});
+// One row per map: the backend keeps a single record for each map.
+defineProps<{ maps: MapSummary[] }>();
+const emit = defineEmits<{ create: []; open: [number]; refresh: []; remove: [MapSummary]; activate: [MapSummary] }>();
 </script>
 
 <template>
@@ -26,21 +16,19 @@ const groups = computed(() => {
       <div class="library-bar"><h2>地圖列表</h2><button type="button" @click="emit('refresh')">重新整理</button></div>
       <div class="library-table">
         <table>
-          <thead><tr><th scope="col">地圖名稱</th><th scope="col">最新版本</th><th scope="col">使用狀態</th><th scope="col">操作</th></tr></thead>
+          <thead><tr><th scope="col">地圖名稱</th><th scope="col">使用狀態</th><th scope="col">操作</th></tr></thead>
           <tbody>
-            <tr v-for="[id, versions] in groups" :key="id">
-              <th scope="row">{{ versions[0].map_name || "既有地圖" }}</th>
-              <td>v{{ versions[0].version }}</td>
-              <td><span class="status" :class="{ active: versions.some(v => v.active) }">
-                {{ versions.some(v => v.active) ? "已啟用" : "未啟用" }}
-              </span></td>
+            <tr v-for="map in maps" :key="map.map_id || 'legacy'">
+              <th scope="row">{{ map.map_name || "既有地圖" }}</th>
+              <td><span class="status" :class="{ active: map.active }">{{ map.active ? "使用中" : "未使用" }}</span></td>
               <td class="library-actions">
-                <button type="button" @click="emit('open', versions[0].version)">編輯</button>
-                <button type="button" :disabled="versions.some(v => v.active)"
-                  @click="emit('remove', versions[0])">刪除</button>
+                <button type="button" @click="emit('open', map.version)">編輯</button>
+                <button v-if="!map.active" type="button" @click="emit('activate', map)">設為使用中</button>
+                <button type="button" :disabled="map.active" :title="map.active ? '使用中的地圖不能刪除，請先把其他地圖設為使用中' : ''"
+                  @click="emit('remove', map)">刪除</button>
               </td>
             </tr>
-            <tr v-if="!groups.length"><td colspan="4">目前沒有可載入的地圖。</td></tr>
+            <tr v-if="!maps.length"><td colspan="3">目前沒有可載入的地圖。</td></tr>
           </tbody>
         </table>
       </div>

@@ -33,6 +33,16 @@ async function removeMap(map: { map_id?: string; map_name?: string; active: bool
     alert(error instanceof Error ? error.message : "刪除失敗");
   }
 }
+async function activateMap(map: { version: number; map_name?: string }) {
+  const name = map.map_name || "既有地圖";
+  if (!confirm(`把「${name}」設為使用中？即時追蹤會改用這張地圖，伺服器會重新載入，盤子會重新開始追蹤。`)) return;
+  try {
+    await api.activateMap(map.version);
+    await io.refreshMaps();
+  } catch (error) {
+    alert(error instanceof Error ? error.message : "設為使用中失敗");
+  }
+}
 async function showEditor() {
   editing.value = true;
   await nextTick();
@@ -67,7 +77,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <MapLibraryPanel v-if="!editing" :maps="maps" @create="startMap" @open="openVersion" @refresh="io.refreshMaps" @remove="removeMap" />
+  <MapLibraryPanel v-if="!editing" :maps="maps" @create="startMap" @open="openVersion" @refresh="io.refreshMaps" @remove="removeMap" @activate="activateMap" />
   <section v-else class="page-frame map-editor">
     <header class="page-head">
       <div>

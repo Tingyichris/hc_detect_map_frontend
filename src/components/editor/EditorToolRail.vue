@@ -10,7 +10,7 @@ const { tool, path, closed } = state;
   <nav class="me-rail" aria-label="地圖工具">
     <h3>工具</h3>
     <button
-      v-for="item in TOOLS" :key="item.id" type="button"
+      v-for="item in TOOLS.filter((entry) => entry.rail !== false)" :key="item.id" type="button"
       :class="{ on: tool === item.id }" :title="`${item.label}（${item.key.toUpperCase()}）`"
       @click="tool = item.id">
       <i aria-hidden="true">{{ item.icon }}</i>{{ item.label }}

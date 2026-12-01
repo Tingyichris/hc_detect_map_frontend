@@ -145,7 +145,7 @@ onUnmounted(() => {
             {{ map.map_name || "未命名地圖" }}{{ map.active ? "（使用中）" : "" }}
           </option>
         </select>
-        <button v-if="isLive" class="clear-live" @click="clearLiveState">一鍵清空</button>
+        <button class="clear-live" title="清空伺服器上目前追蹤中的所有盤子" @click="clearLiveState">一鍵清空</button>
         </div>
         </div>
         <div
