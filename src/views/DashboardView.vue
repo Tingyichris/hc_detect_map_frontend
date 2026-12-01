@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import MapCanvas from "@/components/MapCanvas.vue";
+import { useMapChoice } from "@/components/dashboard/useMapChoice";
 import { api } from "@/api/rest";
 import { money } from "@/lib/format";
 import { TrackGeometry, type Pt } from "@/lib/trackGeometry";
@@ -9,6 +10,8 @@ import { useTrackStore } from "@/stores/track";
 
 const track = useTrackStore();
 const sessions = useSessionsStore();
+const mapChoice = useMapChoice();
+const { maps, isLive } = mapChoice;
 const mapRef = ref<InstanceType<typeof MapCanvas> | null>(null);
 const view = reactive({ scale: 1, ox: 0, oy: 0 });
 const draggingMap = ref(false);
@@ -112,7 +115,7 @@ function closeTable(order: { table_id: string; total_plates: number; bill: numbe
 }
 
 onMounted(async () => {
-  await Promise.all([track.loadMap(), track.loadCameraStates(), sessions.refresh()]);
+  await Promise.all([mapChoice.loadMaps(), track.loadCameraStates(), sessions.refresh()]);
   track.start();
   ordersTimer = setInterval(refreshOrders, 15000);
   window.addEventListener("resize", resetMapView);
@@ -132,9 +135,18 @@ onUnmounted(() => {
         <div class="card-title">
         <div>
         <h2>盤子位置</h2>
-        <p>位置為鏡頭事件之間的動態估算</p>
+        <p v-if="isLive">位置為鏡頭事件之間的動態估算</p>
+        <p v-else class="not-live">這張地圖沒有啟用，即時盤子只會顯示在使用中的地圖上。</p>
         </div>
-        <button class="clear-live" @click="clearLiveState">一鍵清空</button>
+        <div class="map-tools">
+        <select v-if="maps.length > 1" :value="mapChoice.chosen.value?.map_id" aria-label="顯示的地圖"
+          @change="mapChoice.show(($event.target as HTMLSelectElement).value)">
+          <option v-for="map in maps" :key="map.map_id" :value="map.map_id">
+            {{ map.map_name || "未命名地圖" }}{{ map.active ? "（使用中）" : "" }}
+          </option>
+        </select>
+        <button v-if="isLive" class="clear-live" @click="clearLiveState">一鍵清空</button>
+        </div>
         </div>
         <div
           class="map-stage"
@@ -153,7 +165,7 @@ onUnmounted(() => {
           :path="(track.map?.track.path_px as [number, number][]) ?? []"
           :closed="track.map?.track.closed ?? true"
           :cameras="cameras"
-          :plates="track.plates"
+          :plates="isLive ? track.plates : []"
           :class-colors="classColors"
           :view="view"
           :canvas-width="track.map?.floorplan.width_px"
@@ -268,6 +280,21 @@ onUnmounted(() => {
   margin: 4px 0 0;
   color: #7c8985;
   font-size: 12px;
+}
+.card-title .not-live {
+  color: #a5622a;
+}
+.map-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.map-tools select {
+  padding: 7px 10px;
+  border: 1px solid #cbd9d4;
+  border-radius: 7px;
+  background: #fff;
+  color: #24312e;
 }
 aside {
   order: 1;

@@ -25,9 +25,6 @@ export const useTrackStore = defineStore("track", {
     _connection: null as LiveConnection | null,
   }),
   actions: {
-    async loadMap() {
-      this.map = await api.currentMap();
-    },
     async loadCameraStates() {
       const cameras = await api.cameras();
       this.cameraStates = Object.fromEntries(
