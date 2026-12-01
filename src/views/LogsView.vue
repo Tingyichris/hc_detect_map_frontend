@@ -41,10 +41,12 @@ const date = (ts: number) => new Date(ts * 1000).toLocaleDateString("zh-TW", { m
 </script>
 
 <template>
-  <section class="logs">
-    <header>
-      <h1>系統紀錄</h1>
-      <p>按「查詢」才會向伺服器讀取，畫面不會自動更新。包含盤子進出鏡頭、鏡頭上下線、樹莓派與伺服器的回報、操作紀錄與錯誤。</p>
+  <section class="page-frame logs">
+    <header class="page-head">
+      <div>
+        <h1>系統紀錄</h1>
+        <p>按「查詢」才會向伺服器讀取，畫面不會自動更新。包含盤子進出鏡頭、鏡頭上下線、樹莓派與伺服器的回報、操作紀錄與錯誤。</p>
+      </div>
     </header>
     <form class="filters" @submit.prevent="load()">
       <select v-model="category" aria-label="類別">

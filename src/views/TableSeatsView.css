@@ -1,13 +1,8 @@
-.seats { max-width: 960px; margin: 0 auto; display: grid; gap: 14px; }
-.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
-h1 { margin: 0 0 4px; }
-.page-head p { margin: 0; color: #66736f; max-width: 560px; }
 button, input { padding: 6px 12px; border: 1px solid #cbd9d4; border-radius: 6px; background: #fff; font: inherit; }
 button { cursor: pointer; white-space: nowrap; }
 button:disabled { opacity: .55; cursor: default; }
 .primary { background: #146c59; border-color: #146c59; color: #fff; font-weight: 600; }
 .primary:not(:disabled):hover { background: #0f5747; }
-.page-head .primary { padding: 8px 16px; border-radius: 8px; box-shadow: 0 1px 2px rgba(20, 108, 89, .25); }
 .ghost { border-color: transparent; background: transparent; color: #146c59; padding: 4px 10px; }
 .ghost:not(:disabled):hover { background: #e9f5f1; }
 .ghost.danger { color: #a53426; }

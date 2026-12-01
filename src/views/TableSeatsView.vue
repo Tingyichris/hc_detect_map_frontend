@@ -10,13 +10,13 @@ const {
 </script>
 
 <template>
-  <section class="seats">
+  <section class="page-frame seats">
     <header class="page-head">
       <div>
         <h1>桌位資料</h1>
         <p>桌號是鏡頭綁定與訂單共用的編號。修改桌號時，地圖上的鏡頭與歷史訂單會一起改成新桌號。</p>
       </div>
-      <button v-if="canEdit && !adding" class="primary" :disabled="busy" @click="startAdding">
+      <button v-if="canEdit && !adding" class="page-action" :disabled="busy" @click="startAdding">
         <span aria-hidden="true">＋</span> 新增桌位
       </button>
     </header>

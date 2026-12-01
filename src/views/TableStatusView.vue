@@ -48,8 +48,8 @@ onMounted(() => run(refresh));
 </script>
 
 <template>
-  <section class="status">
-    <header>
+  <section class="page-frame status">
+    <header class="page-head">
       <div>
         <h1>桌位狀況</h1>
         <p>桌位來自「桌位資料」；要新增桌子請先到桌位資料登記。</p>
@@ -62,10 +62,6 @@ onMounted(() => run(refresh));
 </template>
 
 <style scoped>
-.status { max-width: 1100px; margin: 0 auto; }
-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
-h1 { margin: 0 0 4px; }
-header p { margin: 0; color: #66736f; }
 button { padding: 6px 12px; border: 1px solid #cbd9d4; border-radius: 6px; background: #fff; cursor: pointer; }
-.message { padding: 8px 12px; background: #fff4f2; color: #8a2a1d; border-radius: 6px; }
+.message { margin: 0; padding: 8px 12px; background: #fff4f2; color: #8a2a1d; border-radius: 6px; }
 </style>

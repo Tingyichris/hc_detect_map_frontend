@@ -51,8 +51,10 @@ async function save() {
 </script>
 
 <template>
-  <section class="settings">
-    <h1>盤子設定</h1>
+  <section class="page-frame settings">
+    <header class="page-head">
+      <div><h1>盤子設定</h1><p>每種盤色的辨識代碼、顯示名稱與單價，結帳金額依此計算。</p></div>
+    </header>
     <form @submit.prevent="save">
       <div class="actions">
         <button type="button" :disabled="!ready || !canEdit || busy"
@@ -80,8 +82,6 @@ async function save() {
 </template>
 
 <style scoped>
-.settings { max-width: 1050px; margin: 0 auto; }
-h1 { margin: 0 0 16px; }
 form { background: white; border: 1px solid #dfe8e5; border-radius: 10px; overflow: hidden; }
 .actions { display: flex; align-items: center; gap: 10px; padding: 14px; }
 .scroll { overflow-x: auto; }

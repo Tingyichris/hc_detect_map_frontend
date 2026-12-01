@@ -1,6 +1,7 @@
 import { createPinia } from "pinia";
 import { createApp } from "vue";
 import App from "./App.vue";
+import "./styles/page.css";
 import { installErrorHandling } from "./lib/errorReporting";
 import { router } from "./router";
 

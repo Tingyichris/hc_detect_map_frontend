@@ -17,11 +17,11 @@ const groups = computed(() => {
 </script>
 
 <template>
-  <section class="library">
-    <div class="library-title">
+  <section class="page-frame library">
+    <header class="page-head">
       <div><h1>地圖管理</h1><p>選擇地圖後，再進入編輯器繪製軌道和設定鏡頭。</p></div>
-      <button class="create" type="button" @click="emit('create')">＋ 新增地圖</button>
-    </div>
+      <button class="page-action" type="button" @click="emit('create')">＋ 新增地圖</button>
+    </header>
     <div class="library-card">
       <div class="library-bar"><h2>地圖列表</h2><button type="button" @click="emit('refresh')">重新整理</button></div>
       <div class="library-table">
@@ -49,13 +49,8 @@ const groups = computed(() => {
 </template>
 
 <style scoped>
-.library { max-width: 1100px; margin: 12px auto; color: #24312e; }
-.library-title, .library-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.library-title { margin-bottom: 22px; }
-h1, h2, p { margin: 0; }
-h1 { font-size: 26px; }
-h2 { font-size: 17px; }
-p { margin-top: 5px; color: #62706c; }
+.library-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+h2 { margin: 0; font-size: 17px; }
 .library-card { border: 1px solid #dfe8e5; border-radius: 12px; background: #fff; overflow: hidden; }
 .library-bar { padding: 16px 20px; }
 .library-table { overflow-x: auto; }
@@ -66,8 +61,6 @@ button, select { padding: 7px 11px; border: 1px solid #cedbd7; border-radius: 7p
 button { cursor: pointer; }
 button:hover { background: #edf7f4; }
 button:disabled { opacity: .45; cursor: not-allowed; }
-.create { background: #146c59; color: white; border-color: #146c59; white-space: nowrap; }
-.create:hover { background: #105747; }
 .status { border-radius: 20px; padding: 4px 9px; background: #edf0ef; font-size: 12px; }
 .status.active { background: #ddf2e9; color: #176049; }
 .library-actions { white-space: nowrap; }

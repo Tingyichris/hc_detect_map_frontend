@@ -58,8 +58,11 @@ onMounted(load);
 </script>
 
 <template>
-  <section class="staff">
-    <div class="heading"><h1>人員管理</h1><button v-if="ready" @click="open()">新增人員</button></div>
+  <section class="page-frame staff">
+    <header class="page-head">
+      <div><h1>人員管理</h1><p>管理登入帳號與權限；停用的帳號無法登入。</p></div>
+      <button v-if="ready" class="page-action" @click="open()">＋ 新增人員</button>
+    </header>
     <p v-if="status" role="status">{{ status }}</p>
     <div v-if="ready" class="card">
       <table>
@@ -86,7 +89,6 @@ onMounted(load);
 </template>
 
 <style scoped>
-.staff { max-width: 1040px; margin: auto; }
 .heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .card { background: white; border: 1px solid #dfe8e5; border-radius: 8px; overflow: auto; }
 table { min-width: 500px; width: 100%; border-collapse: collapse; text-align: left; }

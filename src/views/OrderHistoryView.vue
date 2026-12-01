@@ -57,7 +57,7 @@ onMounted(refresh);
 </script>
 
 <template>
-  <section class="history">
+  <section class="page-frame history">
     <header class="page-head">
       <div><h1>訂單設定</h1><p>已關桌的訂單；點選一筆查看盤色明細。</p></div>
       <button type="button" :disabled="busy" @click="refresh">重新整理</button>
