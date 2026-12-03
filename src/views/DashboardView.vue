@@ -92,6 +92,7 @@ const cameras = computed(() => {
       id: String(c.id),
       marker_px: raw && g ? g.snap(raw).pt : raw,
       role: String(c.role ?? "table"),
+      table_id: c.table_id ? String(c.table_id) : undefined,
       state: track.cameraStates[String(c.source_id ?? c.id)]?.state ?? "offline",
     };
   });
@@ -172,8 +173,7 @@ onUnmounted(() => {
           :canvas-height="track.map?.floorplan.height_px"
           :max-render-pixels="2_000_000"
           :point-scale="track.map?._editor?.point_scale ?? 1"
-          :speed-mm-per-second="track.map?.track.belt_speed_mm_s"
-          show-segment-lengths
+          show-table-ids
         />
         </div>
       </div>
