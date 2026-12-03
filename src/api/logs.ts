@@ -2,7 +2,7 @@ import { authorization, expireSession } from "./session";
 
 const BASE = import.meta.env.VITE_API_BASE ?? "/api";
 
-export type LogCategory = "mqtt" | "pi" | "server" | "api" | "error" | "client";
+export type LogCategory = "mqtt" | "fusion" | "pi" | "server" | "api" | "error" | "client";
 export type LogLevel = "info" | "warn" | "error";
 export interface LogEntry {
   id: number;

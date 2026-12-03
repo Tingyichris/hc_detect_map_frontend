@@ -16,6 +16,7 @@ thead th { background: #f2f7f5; font-size: 13px; font-weight: 500; color: #4f5d5
 .source { color: #66736f; word-break: break-all; max-width: 220px; }
 .badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; white-space: nowrap; background: #eef2f1; color: #4f5d59; }
 .badge.mqtt { background: #e2f3ee; color: #126b58; }
+.badge.fusion { background: #fdf1dc; color: #8a5a12; }
 .badge.pi { background: #e8eefc; color: #2f4f9c; }
 .badge.server { background: #f1ebfa; color: #5d3f8f; }
 .badge.error, .badge.client { background: #fde7e3; color: #a53426; }

@@ -2,6 +2,7 @@ import type { LogCategory, LogLevel } from "@/api/logs";
 
 export const CATEGORY_LABELS: Record<LogCategory, string> = {
   mqtt: "MQTT 盤子／鏡頭",
+  fusion: "融合判斷",
   pi: "樹莓派",
   server: "伺服器回報",
   api: "操作",
