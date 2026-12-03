@@ -35,6 +35,7 @@ export interface MapCanvasProps {
   hoverSeg?: Pt | null;
   hideIds?: boolean;
   showTableIds?: boolean; // editor: bound table number under each camera
+  outerLabels?: boolean; // dashboard: one "table + camera" tag outside the track (cameraLabels.ts)
   imageOpacity?: number; // editor: floorplan opacity, 0..1
   showDirection?: boolean;
   drawing?: boolean; // draw tool active: render open + show rubber band to `rubber`
@@ -392,6 +393,7 @@ export function drawCameras(ctx: Ctx, props: MapCanvasProps, scale: number) {
     const state = (cam.state ?? "none") as keyof typeof CAMERA_COLORS;
     ctx.fillStyle = CAMERA_COLORS[state] ?? CAMERA_COLORS.offline;
     ctx.fill();
+    if (props.outerLabels) continue;
     if (!props.hideIds) {
       ctx.fillStyle = "#435b55";
       ctx.font = `${11 * scale}px system-ui`;

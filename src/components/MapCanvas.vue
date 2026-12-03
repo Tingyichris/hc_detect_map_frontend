@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { TrackGeometry } from "@/lib/trackGeometry";
+import { drawCameraLabels } from "@/lib/cameraLabels";
 import {
   drawCameraSpans,
   drawCameras,
@@ -107,6 +108,7 @@ function drawStatic(ctx: CanvasRenderingContext2D, c: HTMLCanvasElement, scale: 
   if (props.showSegmentLengths && hasTrack && props.cameras.length > 1) drawSegmentLengths(ctx, g, props, scale);
   if (hasTrack) drawCameraSpans(ctx, g, props, scale);
   drawCameras(ctx, props, scale);
+  if (props.outerLabels) drawCameraLabels(ctx, g, props.path, props.cameras, scale);
 }
 
 const otherGeometry = computed(() => (props.otherTracks ?? [])
@@ -222,6 +224,7 @@ onMounted(() => {
       props.hoverSeg,
       props.hideIds,
       props.showTableIds,
+      props.outerLabels,
       props.imageOpacity,
       props.showDirection,
       props.drawing,

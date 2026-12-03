@@ -53,7 +53,7 @@ export const CAMERAS: LegendItem[] = [
     meaning: "鏡頭有連線，但畫面有問題，例如被擋住、光線不足或鏡頭被移動。這段如果有盤子沒接到，會記成信心較低的拿取，可以到「事件覆核」確認。" },
   { swatch: "camera-offline", name: "離線", meaning: "樹莓派或這台鏡頭斷線。經過這台的盤子都接不到，前一段的盤子會停在推算中。" },
   { swatch: "camera-none", name: "地圖編輯中", meaning: "地圖編輯器不顯示連線狀態，鏡頭一律是灰色。" },
-  { swatch: "table-tag", name: "桌號標籤", meaning: "這台鏡頭綁定的桌號。總覽固定顯示；地圖編輯要勾選「顯示桌號」才會出現。" },
+  { swatch: "table-tag", name: "桌號標籤", meaning: "這台鏡頭綁定的桌號。總覽固定顯示在軌道外側的白色標籤（上面是桌號、下面是鏡頭編號）；地圖編輯要勾選「顯示桌號」才會出現。" },
 ];
 
 export const LINES: Array<LegendItem & { where: string }> = [

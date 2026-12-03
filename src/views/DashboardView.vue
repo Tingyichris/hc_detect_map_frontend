@@ -173,7 +173,7 @@ onUnmounted(() => {
           :canvas-height="track.map?.floorplan.height_px"
           :max-render-pixels="2_000_000"
           :point-scale="track.map?._editor?.point_scale ?? 1"
-          show-table-ids
+          outer-labels
         />
         </div>
       </div>
