@@ -1,6 +1,4 @@
-import { authorization, expireSession } from "./session";
-
-const BASE = import.meta.env.VITE_API_BASE ?? "/api";
+import { getFresh } from "./rest";
 
 export interface SeatOrder {
   id: number;
@@ -16,11 +14,6 @@ export interface SeatStatus {
   order: SeatOrder | null;
 }
 
-export async function seatStatus(): Promise<SeatStatus[]> {
-  const res = await fetch(`${BASE}/table-seats/status`, { headers: authorization(), cache: "no-store" });
-  if (res.status === 401) expireSession();
-  if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
-  return res.json();
-}
+export const seatStatus = () => getFresh<SeatStatus[]>("/table-seats/status");
 
 export const seatLabel = (seat: Pick<SeatStatus, "code">) => `${seat.code} 號桌`;

@@ -1,13 +1,13 @@
 import { authorization, expireSession } from "./session";
 
-const BASE = import.meta.env.VITE_API_BASE ?? "/api";
+export const API_BASE = import.meta.env.VITE_API_BASE ?? "/api";
 export type PlateSetting = { name: string; price: number; color: string; label?: string | null };
 export type TableSeat = { id: number; code: string };
 export type Staff = { id: number; username: string; nickname: string; permission: number; freeze: boolean };
 export type StaffChanges = Pick<Staff, "nickname" | "permission" | "freeze"> & { password?: string };
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(BASE + path, {
+  const res = await fetch(API_BASE + path, {
     headers: { "Content-Type": "application/json", ...authorization() },
     ...init,
   });
@@ -17,7 +17,7 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 async function upload<T>(path: string, body: FormData): Promise<T> {
-  const res = await fetch(BASE + path, {
+  const res = await fetch(API_BASE + path, {
     method: "POST",
     headers: authorization(),
     body,
@@ -27,14 +27,23 @@ async function upload<T>(path: string, body: FormData): Promise<T> {
   return (await res.json()) as T;
 }
 
-async function blob(path: string): Promise<Blob> {
-  const res = await fetch(BASE + path, {
+/** GET that bypasses the HTTP cache, for data that must always be current. */
+async function fetchFresh(path: string): Promise<Response> {
+  const res = await fetch(API_BASE + path, {
     headers: authorization(),
     cache: "no-store",
   });
   if (res.status === 401) expireSession();
   if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
-  return res.blob();
+  return res;
+}
+
+export async function getFresh<T>(path: string): Promise<T> {
+  return (await fetchFresh(path)).json() as Promise<T>;
+}
+
+async function blob(path: string): Promise<Blob> {
+  return (await fetchFresh(path)).blob();
 }
 
 export interface CameraInfo {
@@ -129,7 +138,7 @@ export const api = {
   updateStaff: (id: number, data: StaffChanges) =>
     req<Staff>(`/auth/users/${id}`, { method: "PUT", body: JSON.stringify(data) }),
   currentMap: () => req<TrackMapDoc>("/maps/current"),
-  floorplanFileUrl: (id: string) => `${BASE}/floorplans/${encodeURIComponent(id)}/file`,
+  floorplanFileUrl: (id: string) => `${API_BASE}/floorplans/${encodeURIComponent(id)}/file`,
   uploadFloorplan: (file: File, width: number, height: number) => {
     const body = new FormData();
     body.append("file", file);

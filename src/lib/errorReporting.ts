@@ -1,9 +1,9 @@
 // Catch errors nobody handled: tell the user once and record them in the server's system log.
 import { ref, type App } from "vue";
+import { API_BASE } from "@/api/rest";
 import { authorization } from "@/api/session";
 import { apiStatus, errorMessage } from "./apiError";
 
-const BASE = import.meta.env.VITE_API_BASE ?? "/api";
 const REPEAT_WINDOW_MS = 60_000;
 const recent = new Map<string, number>();
 
@@ -17,7 +17,7 @@ function reportError(error: unknown, context: string) {
   if (now - (recent.get(message) ?? 0) < REPEAT_WINDOW_MS) return;
   recent.set(message, now);
   const detail = { context, stack: error instanceof Error ? error.stack?.slice(0, 2000) : undefined };
-  void fetch(`${BASE}/logs/client`, {
+  void fetch(`${API_BASE}/logs/client`, {
     method: "POST",
     keepalive: true,
     headers: { "Content-Type": "application/json", ...authorization() },

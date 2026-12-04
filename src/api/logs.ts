@@ -1,6 +1,4 @@
-import { authorization, expireSession } from "./session";
-
-const BASE = import.meta.env.VITE_API_BASE ?? "/api";
+import { getFresh } from "./rest";
 
 export type LogCategory = "mqtt" | "fusion" | "pi" | "server" | "api" | "error" | "client";
 export type LogLevel = "info" | "warn" | "error";
@@ -29,8 +27,5 @@ export async function fetchLogs(query: LogQuery): Promise<{ items: LogEntry[]; n
   for (const [key, value] of Object.entries(query)) {
     if (value !== undefined && value !== "") params.set(key, String(value));
   }
-  const res = await fetch(`${BASE}/logs?${params}`, { headers: authorization(), cache: "no-store" });
-  if (res.status === 401) expireSession();
-  if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
-  return res.json();
+  return getFresh(`/logs?${params}`);
 }
