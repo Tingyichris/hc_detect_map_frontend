@@ -3,9 +3,7 @@
 // corners an operator actually clicked. Nothing here touches the contract: the anchors
 // are saved as an ordinary `path_px`, which is the drawn straight-line track.
 
-import type { Pt } from "./trackGeometry";
-
-const dist = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+import { dist, type Pt } from "./trackGeometry";
 
 function pointSegDistance(p: Pt, a: Pt, b: Pt): number {
   const abx = b[0] - a[0];

@@ -4,6 +4,8 @@
 
 export type Pt = [number, number];
 
+export const dist = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
 export class TrackGeometry {
   fine: Pt[] = [];
   cum: number[] = [0];

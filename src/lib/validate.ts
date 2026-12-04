@@ -8,7 +8,7 @@
 // Being in lib/ (not inside the SFC) also means these rules are finally unit-testable; before
 // this they could only be "verified by inspection" — see the scope note in editorMaps.spec.ts.
 
-import { TrackGeometry, type Pt } from "./trackGeometry";
+import { TrackGeometry, dist, type Pt } from "./trackGeometry";
 
 // D-3: a stored on-track point may sit at most this far from the fine polyline. Snapped picks
 // are ~1e-12 away; the allowance exists for maps loaded from the backend, whose points were
@@ -27,8 +27,6 @@ export type ValCam = {
 };
 
 export type ValInput = { path: Pt[]; closed: boolean; cameras: ValCam[] };
-
-const dist = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
 function duplicateIds(cameras: ValCam[]): Set<string> {
   const seen = new Set<string>();

@@ -1,7 +1,7 @@
 // Coordinate conversion, hit testing, track snapping and camera-span geometry for the editor.
-import { TrackGeometry, type Pt } from "@/lib/trackGeometry";
+import { TrackGeometry, dist, type Pt } from "@/lib/trackGeometry";
 import type { EditorState } from "./editorState";
-import { MAX_SCALE, MIN_SCALE, dist, type Cam, type CameraAnchorS } from "./editorTypes";
+import { MAX_SCALE, MIN_SCALE, type Cam, type CameraAnchorS } from "./editorTypes";
 
 // The map fills the available width while preserving its original aspect ratio. If that makes
 // it taller than the work area, the stage scrolls vertically instead of stretching or cropping.

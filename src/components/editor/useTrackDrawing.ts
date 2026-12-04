@@ -4,11 +4,11 @@
 //   click the start      -> close the loop and finish (closed tracks)
 //   double-click / Enter -> finish without adding stray points
 //   hold Shift           -> lock the new run to horizontal / vertical / 45°
-import type { Pt } from "@/lib/trackGeometry";
+import { dist, type Pt } from "@/lib/trackGeometry";
 import type { EditorState } from "./editorState";
 import type { EditorHistory } from "./useEditorHistory";
 import type { TrackOps } from "./useTrackOps";
-import { HIT_PX, dist, type Drag } from "./editorTypes";
+import { HIT_PX, type Drag } from "./editorTypes";
 
 const ANGLE_STEP = Math.PI / 4;
 

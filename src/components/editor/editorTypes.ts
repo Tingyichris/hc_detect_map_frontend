@@ -51,9 +51,7 @@ export const TOOLS: Array<{ id: Tool; label: string; icon: string; key: string; 
     hint: "在右側更換底圖、調整尺寸與透明度；此時拖曳只會移動畫面。" },
 ];
 export const HIT_PX = 10;
-// TRACK_HIT_PX (=8, D-3) is imported from lib/validate.ts — the save gate and the click
+// TRACK_HIT_PX (=8, D-3) lives in lib/validate.ts — the save gate and the click
 // tolerance must be the same number, or a click could place a point the gate then rejects.
 export const MIN_SCALE = 0.2;
 export const MAX_SCALE = 8;
-
-export const dist = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]);
