@@ -41,12 +41,6 @@ npm run typecheck
   Read-only on the dashboard; the editor wraps it with click handling.
 - `stores/track.ts` — WS live feed; `stores/sessions.ts`, `stores/review.ts` — REST state.
 
-## TODO markers in code
-
-- `MapEditorView.vue`: view-span / counting-point picking on the path; green/yellow/red
-  coverage overlay; camera_id dropdown populated from `/api/cameras`.
-- plate dot animation is snap-to-`s` per WS frame; interpolate between frames for smoothness.
-
 ## Conventions
 
 - Pinia stores hold all shared state; components stay thin.

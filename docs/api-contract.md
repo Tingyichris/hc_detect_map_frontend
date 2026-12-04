@@ -1,6 +1,6 @@
 # API contract
 
-Two HTTP surfaces + two WebSocket surfaces.
+Two HTTP surfaces + one WebSocket surface.
 
 ## 1. `server → backend` result feed (HTTP, idempotent, one-way)
 
@@ -29,14 +29,6 @@ Auth: `Authorization: Bearer <service-token>` (shared secret, per deployment).
 }
 ```
 
-### `POST /api/ingest/checkpoint-crossings`  (optional audit stream, batched)
-```json
-{ "event_id": "...", "store_id": "store-001",
-  "crossings": [
-    {"camera_id": "cam_t01", "gid": "p_000417", "class": "red", "ts": 1725800000.98}
-  ] }
-```
-
 ### `POST /api/ingest/anomalies`
 ```json
 {
@@ -57,21 +49,32 @@ Auth: `Authorization: Bearer <service-token>` (shared secret, per deployment).
 
 ## 2. `frontend → backend` REST
 
-Auth: user login (cookie/JWT), roles `floor` and `manager`.
+Auth: `POST /api/auth/login` returns a token; every call sends `Authorization: Bearer <token>`.
+A `401` sends the user back to `/login`. `permission == 1` is a manager (staff, logs, table seats).
 
 | Method | Path | Notes |
 |--------|------|-------|
+| `POST` | `/api/auth/login` · `/api/auth/logout` | |
+| `GET`  | `/api/auth/me` | signed-in staff |
+| `GET`  | `/api/auth/users` / `POST` / `PUT` `/api/auth/users/{id}` | staff management |
 | `GET`  | `/api/maps` | list versions |
 | `GET`  | `/api/maps/current` | active map (also fetched by fusion) |
 | `GET`  | `/api/maps/{version}` | one version |
 | `POST` | `/api/maps` | save new version (from editor); publishes `sushi/<store>/config/map` |
 | `POST` | `/api/maps/{version}/activate` | make a version active |
+| `DELETE` | `/api/maps/{map_id}` | delete a map |
 | `POST` | `/api/floorplans` | upload floor-plan image (multipart) → returns id/url |
+| `GET`  | `/api/floorplans/{id}/file` | floor-plan image |
 | `GET`  | `/api/cameras` | registry + last-seen + reliability stats |
+| `GET`  | `/api/cameras/snapshot?source_id=` · `POST` `/api/cameras/snapshot/request?source_id=` | latest camera JPEG / ask the Pi for a new one |
+| `GET`  | `/api/cameras/aoi?source_id=` / `PUT` | camera AOI (four normalised points) |
+| `GET`  | `/api/table-seats` / `POST` · `PATCH` · `DELETE` `/api/table-seats/{id}` | registered table numbers |
+| `GET`  | `/api/table-seats/status` | each seat with its open order and bound cameras |
 | `GET`  | `/api/plate-classes` / `PUT` `/api/plate-classes` | class → price, colour |
-| `GET`  | `/api/sessions?status=open` | table sessions |
+| `GET`  | `/api/sessions?status=open` / `?status=closed` | table sessions (open orders / order history) |
 | `POST` | `/api/sessions/{table_id}/open` · `/close` | manual lifecycle (until POS wired) |
 | `GET`  | `/api/sessions/{id}` | full session incl. pickup list + bill |
+| `DELETE` | `/api/sessions/{id}` | delete an order |
 | `POST` | `/api/sessions/{id}/reconcile` | attach POS/manual count, record discrepancy |
 | `GET`  | `/api/pickups?session_id=` / `?table_id=` / `?since=` | |
 | `GET`  | `/api/anomalies?status=open` | |
@@ -80,10 +83,12 @@ Auth: user login (cookie/JWT), roles `floor` and `manager`.
 | `POST` | `/api/review/{id}/dismiss` | |
 | `POST` | `/api/corrections` | staff add/remove a plate on a table; `{table_id, delta, class, reason, user}` — always logged |
 | `GET`  | `/api/health` | pipeline health: broker, server heartbeat, per-Pi last-seen, processing lag |
+| `GET`  | `/api/logs?category=&level=&q=&since=&until=&before_id=&limit=` | system log page (manager) |
+| `POST` | `/api/logs/client` | frontend reports its own unhandled errors |
 
 ## 3. `server → frontend` WebSocket  (`ws://<server>:8001/ws`)
 
-Ephemeral, high-frequency, never persisted. Token issued by backend (`GET /api/ws-token`).
+Ephemeral, high-frequency, never persisted. No token check yet (server-side TODO).
 
 Server → client messages:
 ```json
@@ -104,10 +109,8 @@ Server → client messages:
 {"type": "belt", "moving": true, "loop_seconds_est": 108.0, "ts": 1725800001.0}
 ```
 
+Client → server: `{"action": "reset_live_state"}` clears the live plates and counts
+(dashboard reset button).
+
 `s` is normalised arc-length `[0, 1)` along the track polyline. The frontend converts `s`
 to an `(x, y)` pixel on the floor-plan image using the same polyline from `GET /api/maps/current`.
-
-## 4. `frontend → backend` WebSocket  (`/api/ws`)
-
-Push for persisted-data changes the dashboard cares about: `session_updated`,
-`anomaly_opened`, `review_item_added`, `health_changed`. Frontend still reads full state via REST.
