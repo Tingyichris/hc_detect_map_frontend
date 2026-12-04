@@ -169,5 +169,4 @@ export const api = {
   assignReview: (id: number, table_id: string) =>
     req(`/review/${id}/assign`, { method: "POST", body: JSON.stringify({ table_id }) }),
   dismissReview: (id: number) => req(`/review/${id}/dismiss`, { method: "POST" }),
-  health: () => req<Record<string, unknown>>("/health"),
 };

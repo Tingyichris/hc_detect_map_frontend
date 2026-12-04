@@ -19,8 +19,5 @@ export const useSessionsStore = defineStore("sessions", {
     close(table_id: string) {
       return api.closeSession(table_id).then(() => this.refresh());
     },
-    reopen(table_id: string) {
-      return api.openSession(table_id).then(() => this.refresh());
-    },
   },
 });

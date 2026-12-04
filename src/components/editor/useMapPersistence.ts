@@ -13,7 +13,7 @@ import { useMapLibrary } from "./useMapLibrary";
 
 // WI-9: rest.ts throws `new Error(\`${status} ${body}\`)`; a network failure throws TypeError
 // with no status. Surface something specific either way — never a bare "失敗".
-export function errText(e: unknown): string {
+function errText(e: unknown): string {
   const m = e instanceof Error ? e.message : String(e);
   return /failed to fetch|networkerror|load failed/i.test(m)
     ? `無法連線到後端 (${m})。請確認 backend 已啟動。`

@@ -63,7 +63,7 @@ const DENSE_PATH = 24;
 /** Camera dot colours by connection state; the editor has no live state and uses `none`. */
 export const CAMERA_COLORS = { online: "#4fd1c5", degraded: "#f6c453", offline: "#e06c75", none: "#7f8a9c" };
 
-export function ring(ctx: Ctx, p: Pt, r: number, color: string, scale: number, w = 2) {
+function ring(ctx: Ctx, p: Pt, r: number, color: string, scale: number, w = 2) {
   ctx.beginPath();
   ctx.arc(p[0], p[1], r * scale, 0, Math.PI * 2);
   ctx.strokeStyle = color;

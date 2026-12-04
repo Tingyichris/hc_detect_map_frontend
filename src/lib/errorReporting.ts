@@ -9,7 +9,7 @@ const recent = new Map<string, number>();
 
 export const errorNotice = ref<string | null>(null);
 
-export function reportError(error: unknown, context: string) {
+function reportError(error: unknown, context: string) {
   // Failed API calls are already logged by the backend; only report the frontend's own errors.
   if (apiStatus(error) !== null || !authorization().Authorization) return;
   const message = error instanceof Error ? `${error.name}: ${error.message}` : String(error);

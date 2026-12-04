@@ -32,8 +32,6 @@ export type Drag =
   | { kind: "camera"; id: string }
   | { kind: "span"; id: string; idx: number };
 
-export const ROLES = ["table", "source"];
-
 /** Editor tools, top to bottom in the rail; `key` is the keyboard shortcut. `rail: false`
  *  tools are opened from the camera panel instead of the rail. */
 export const TOOLS: Array<{ id: Tool; label: string; icon: string; key: string; hint: string; rail?: boolean }> = [

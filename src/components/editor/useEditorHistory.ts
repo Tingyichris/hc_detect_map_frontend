@@ -5,7 +5,7 @@ import type { Cam, Snapshot } from "./editorTypes";
 
 const clonePts = (a?: Pt[]) => (a ? a.map((p) => [p[0], p[1]] as Pt) : undefined);
 
-export function cloneCam(c: Cam): Cam {
+function cloneCam(c: Cam): Cam {
   return {
     ...c,
     marker_px: [c.marker_px[0], c.marker_px[1]] as Pt,

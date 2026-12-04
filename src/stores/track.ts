@@ -20,7 +20,6 @@ export const useTrackStore = defineStore("track", {
     integrity: "estimated",
     cameraStates: {} as Record<string, { state: string; reason: string }>,
     loopSecondsEst: 0,
-    beltMoving: true,
     recentPickups: [] as Array<{ table_id: string; class: string; ts: number; confidence: number }>,
     _connection: null as LiveConnection | null,
   }),
@@ -63,7 +62,6 @@ export const useTrackStore = defineStore("track", {
         this.recentPickups.unshift(m);
         this.recentPickups = this.recentPickups.slice(0, 50);
       } else if (m.type === "belt") {
-        this.beltMoving = m.moving;
         this.loopSecondsEst = m.loop_seconds_est;
       }
     },

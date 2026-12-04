@@ -30,7 +30,7 @@ export type ValInput = { path: Pt[]; closed: boolean; cameras: ValCam[] };
 
 const dist = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
-export function duplicateIds(cameras: ValCam[]): Set<string> {
+function duplicateIds(cameras: ValCam[]): Set<string> {
   const seen = new Set<string>();
   const dup = new Set<string>();
   for (const c of cameras) (seen.has(c.id) ? dup : seen).add(c.id);
@@ -38,7 +38,7 @@ export function duplicateIds(cameras: ValCam[]): Set<string> {
 }
 
 /** Points of one camera that sit further than TRACK_HIT_PX from the track, as `field` labels. */
-export function offPathFields(c: ValCam, g: TrackGeometry): string[] {
+function offPathFields(c: ValCam, g: TrackGeometry): string[] {
   const pts: [string, Pt][] = [];
   (c.view_span_px ?? []).forEach((p, i) => pts.push([`view_span_px[${i}]`, p]));
   if (c.counting_point_px) pts.push(["counting_point_px", c.counting_point_px]);
@@ -47,7 +47,7 @@ export function offPathFields(c: ValCam, g: TrackGeometry): string[] {
 }
 
 /** True when the counting point is set but lies outside the forward span arc s0 -> s1 (D-4). */
-export function countingOutsideSpan(c: ValCam, g: TrackGeometry): boolean {
+function countingOutsideSpan(c: ValCam, g: TrackGeometry): boolean {
   if (c.view_span_px?.length !== 2 || !c.counting_point_px) return false;
   const s0 = g.nearestS(c.view_span_px[0]);
   const arcLen = g.forwardGap(s0, g.nearestS(c.view_span_px[1]));
