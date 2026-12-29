@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { api, type TableSessionDetail } from "@/api/rest";
 import { connectLiveFeed, type LiveConnection, type ServerMsg } from "@/api/ws";
+import { dishLabel } from "@/lib/dish";
 
 type PlateClass = { name: string; price: number; color: string };
 type TableCard = Omit<TableSessionDetail, "id"> & { id: number | string };
@@ -128,7 +129,7 @@ onUnmounted(() => {
         <div class="plate-list">
           <div v-for="plate in [...session.pickups].reverse()" :key="plate.gid" class="plate-row">
             <i class="plate" :style="{ '--plate-color': classMap[plate.class]?.color ?? '#8892a6' }" />
-            <div><strong>{{ plate.class }}</strong><small>{{ plate.gid }}</small></div>
+            <div><strong>{{ plate.class }}<template v-if="dishLabel(plate)"> · {{ dishLabel(plate) }}</template></strong><small>{{ plate.gid }}</small></div>
             <span>NT$ {{ Number(classMap[plate.class]?.price ?? 0).toLocaleString() }}</span>
             <time>{{ timeLabel(plate.ts) }}</time>
           </div>

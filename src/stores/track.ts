@@ -1,8 +1,9 @@
 import { defineStore } from "pinia";
 import { api, type TrackMapDoc } from "@/api/rest";
 import { connectLiveFeed, type LiveConnection, type ServerMsg } from "@/api/ws";
+import type { DishInfo } from "@/lib/dish";
 
-interface LivePlate {
+interface LivePlate extends DishInfo {
   gid: string;
   s: number;
   class: string;
@@ -20,7 +21,7 @@ export const useTrackStore = defineStore("track", {
     integrity: "estimated",
     cameraStates: {} as Record<string, { state: string; reason: string }>,
     loopSecondsEst: 0,
-    recentPickups: [] as Array<{ table_id: string; class: string; ts: number; confidence: number }>,
+    recentPickups: [] as Array<{ table_id: string; class: string; ts: number; confidence: number } & DishInfo>,
     _connection: null as LiveConnection | null,
   }),
   actions: {

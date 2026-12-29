@@ -1,4 +1,5 @@
 import { authorization, expireSession } from "./session";
+import type { DishInfo } from "@/lib/dish";
 
 export const API_BASE = import.meta.env.VITE_API_BASE ?? "/api";
 export type PlateSetting = { name: string; price: number; color: string; label?: string | null };
@@ -99,7 +100,7 @@ export interface FloorplanUpload {
   width_px: number;
   height_px: number;
 }
-export interface SessionPickup {
+export interface SessionPickup extends DishInfo {
   gid: string;
   class: string;
   ts: number;

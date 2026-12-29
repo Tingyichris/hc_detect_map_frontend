@@ -25,7 +25,9 @@ Auth: `Authorization: Bearer <service-token>` (shared secret, per deployment).
   "method": "conservation",            // conservation | offbelt_confirmed | occluded_suspect
   "segment": ["cam_t02", "cam_t03"],
   "kitchen_removal": false,
-  "integrity": "ok"                    // ok | estimated | degraded
+  "integrity": "ok",                   // ok | estimated | degraded
+  "dish": "d005",                      // optional; null = no recognition, "unknown" = could not tell
+  "dish_name": "鮭魚"                   // optional; display only, bills use class
 }
 ```
 
@@ -96,7 +98,8 @@ Server → client messages:
  "plates": [
    {"gid": "p_000417", "s": 0.412, "class": "red",
     "status": "tracked",            // tracked | predicted | lost
-    "seen_by": ["cam_t01"], "confidence": 0.86}
+    "seen_by": ["cam_t01"], "confidence": 0.86,
+    "dish": "d005", "dish_name": "鮭魚"}   // null / "unknown" as in the pickup feed
  ],
  "count_total": 23, "count_by_class": {"red": 9, "gold": 4, "black": 2, "green": 8},
  "integrity": "ok"}
@@ -104,7 +107,7 @@ Server → client messages:
 {"type": "camera_status", "camera_id": "cam_t03", "state": "degraded", "reason": "occluded", "ts": 1725800040.0}
 
 {"type": "pickup", "table_id": "T02", "class": "gold", "gid": "p_000390",
- "ts": 1725800001.0, "confidence": 0.74}
+ "ts": 1725800001.0, "confidence": 0.74, "dish": "d005", "dish_name": "鮭魚"}
 
 {"type": "belt", "moving": true, "loop_seconds_est": 108.0, "ts": 1725800001.0}
 ```

@@ -2,6 +2,7 @@
 import { computed, ref } from "vue";
 import type { PlateSetting, TableSessionDetail } from "@/api/rest";
 import { clock, dateTime, minutesBetween, money, orderNo } from "@/lib/format";
+import { dishLabel } from "@/lib/dish";
 
 const props = defineProps<{ order: TableSessionDetail; seatName: string; classes: PlateSetting[] }>();
 defineEmits<{ close: [] }>();
@@ -54,6 +55,7 @@ const minutes = computed(() => minutesBetween(props.order.opened_at, props.order
     <ol v-if="showTimeline" class="timeline">
       <li v-for="(pickup, index) in order.pickups" :key="index">
         <span>{{ clock(pickup.ts) }}</span>{{ lines.find(line => line.name === pickup.class)?.label ?? pickup.class }}
+        <b v-if="dishLabel(pickup)">{{ dishLabel(pickup) }}</b>
         <small>{{ pickup.camera_id }}</small>
       </li>
     </ol>

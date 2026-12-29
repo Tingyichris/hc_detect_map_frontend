@@ -12,7 +12,7 @@ export type Situation = { swatch?: SwatchKind; title: string; why: string; cause
 
 export const PLATES: LegendItem[] = [
   { swatch: "plate-tracked", name: "鏡頭看得到（沒有外圈）",
-    meaning: "至少有一台鏡頭正在看到這個盤子。盤子會從這台鏡頭往下一台鏡頭的位置移動，速度依實際經過的時間估算。旁邊的 p_000012 是系統給這個盤子的編號，換鏡頭時會沿用同一個編號。",
+    meaning: "至少有一台鏡頭正在看到這個盤子。盤子會從這台鏡頭往下一台鏡頭的位置移動，速度依實際經過的時間估算。旁邊的 p_000012 是系統給這個盤子的編號，換鏡頭時會沿用同一個編號。編號下面是鏡頭認出的菜名，看不準時顯示「未辨識」；菜名只供參考，不影響記帳。",
     next: "鏡頭回報盤子離開後，變成「推算中」。" },
   { swatch: "plate-predicted", name: "推算中（白色虛線外圈）",
     meaning: "盤子已經離開上一台鏡頭的畫面，還沒被下一台鏡頭接到。這段時間的位置是依輸送帶速度推算的，不是鏡頭直接看到的。",

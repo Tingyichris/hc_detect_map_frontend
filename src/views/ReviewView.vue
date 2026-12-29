@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted } from "vue";
+import { dishLabel } from "@/lib/dish";
 import { useReviewStore } from "@/stores/review";
 
 const review = useReviewStore();
@@ -19,13 +20,14 @@ function askTable(suggested: unknown): string {
       <h3>覆核佇列(低信心 / 未歸桌的取盤)</h3>
       <table>
         <thead>
-          <tr><th>gid</th><th>建議桌</th><th>class</th><th>method</th><th>信心</th><th>區段</th><th></th></tr>
+          <tr><th>gid</th><th>建議桌</th><th>class</th><th>菜名</th><th>method</th><th>信心</th><th>區段</th><th></th></tr>
         </thead>
         <tbody>
           <tr v-for="r in review.queue" :key="String(r.id)">
             <td>{{ r.gid }}</td>
             <td>{{ r.suggested_table ?? "—" }}</td>
             <td>{{ r.class }}</td>
+            <td>{{ dishLabel(r) || "—" }}</td>
             <td>{{ r.method }}</td>
             <td>{{ Number(r.confidence).toFixed(2) }}</td>
             <td>{{ (r.segment as string[])?.join(" → ") }}</td>

@@ -4,7 +4,7 @@ export interface PlateMsg {
   ts: number;
   plates: Array<{
     gid: string; s: number; class: string; color: string; status: string;
-    seen_by: string[]; confidence: number;
+    seen_by: string[]; confidence: number; dish?: string | null; dish_name?: string | null;
   }>;
   count_total: number;
   count_by_class: Record<string, number>;
@@ -24,6 +24,8 @@ export interface PickupMsg {
   gid: string;
   ts: number;
   confidence: number;
+  dish?: string | null;
+  dish_name?: string | null;
 }
 export interface BeltMsg {
   type: "belt";

@@ -2,6 +2,7 @@
 // MapCanvas sets the world transform, owns caching/animation and decides the layer order.
 import type { Pt, TrackGeometry } from "@/lib/trackGeometry";
 import { buildArcs, coverAt } from "@/lib/coverage";
+import { dishLabel, type DishInfo } from "@/lib/dish";
 
 export type CanvasCamera = {
   id: string;
@@ -15,7 +16,7 @@ export type CanvasCamera = {
   turn_point_px?: Pt;
   span_auto?: boolean; // editor-only: span auto-seeded, not yet confirmed (WI-12)
 };
-export type CanvasPlate = { gid: string; s: number; class: string; color?: string; status: string };
+export type CanvasPlate = { gid: string; s: number; class: string; color?: string; status: string } & DishInfo;
 
 export interface MapCanvasProps {
   otherTracks?: Array<{ path_px: Pt[]; closed: boolean }>;
@@ -126,6 +127,7 @@ function plateBody(ctx: Ctx, x: number, y: number, color: string) {
 
 export function drawSushiPlate(
   ctx: Ctx, p: Pt, gid: string, color: string, scale: number, predicted: boolean, suspected = false,
+  dish = "",
 ) {
   const [x, y] = p;
   ctx.save();
@@ -165,6 +167,17 @@ export function drawSushiPlate(
   ctx.fill();
   ctx.fillStyle = "#ffffff";
   ctx.fillText(gid, labelX, labelY);
+  if (dish) {
+    // Chinese needs a larger size than the plate number to stay readable.
+    ctx.font = "600 14px system-ui, sans-serif";
+    const dishY = labelY + 15;
+    ctx.fillStyle = "rgba(20, 30, 28, 0.78)";
+    ctx.beginPath();
+    ctx.roundRect(labelX - 3, dishY - 9, ctx.measureText(dish).width + 6, 18, 3);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(dish, labelX, dishY);
+  }
   ctx.restore();
 }
 
@@ -435,7 +448,8 @@ export function drawPlates(ctx: Ctx, g: TrackGeometry, props: MapCanvasProps, po
       const radius = group.length > 1 ? Math.min(18, 7 + group.length * 1.5) : 0;
       const at: Pt = [point[0] + Math.cos(angle) * radius, point[1] + Math.sin(angle) * radius];
       const color = plate.color ?? props.classColors[plate.class] ?? "#8892a6";
-      drawSushiPlate(ctx, at, plate.gid, color, scale, plate.status === "predicted", plate.status === "suspected");
+      drawSushiPlate(ctx, at, plate.gid, color, scale, plate.status === "predicted", plate.status === "suspected",
+        dishLabel(plate));
     });
   }
 }

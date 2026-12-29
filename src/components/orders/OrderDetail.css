@@ -21,4 +21,5 @@ tfoot td:last-child { color: #146c59; }
 .timeline { margin: 0; padding: 0; list-style: none; max-height: 240px; overflow: auto; font-size: 13px; }
 .timeline li { display: flex; gap: 10px; padding: 4px 0; border-bottom: 1px dashed #e4ebe8; }
 .timeline span { color: #66736f; font-variant-numeric: tabular-nums; }
+.timeline b { color: #29443d; font-weight: 600; }
 .timeline small { margin-left: auto; color: #8a9692; }
