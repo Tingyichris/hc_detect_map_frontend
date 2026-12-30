@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { api, type CameraInfo } from "@/api/rest";
 import { connectLiveFeed, type LiveConnection } from "@/api/ws";
+import { snapshotTime, waitForNewSnapshot } from "@/lib/cameraSnapshot";
 
 type Pt = [number, number];
 const cameras = ref<CameraInfo[]>([]);
@@ -34,15 +35,15 @@ function zoomImage(ev: WheelEvent) {
   imageZoom.value = Math.min(3, Math.max(0.5, imageZoom.value * (ev.deltaY < 0 ? 1.1 : 1 / 1.1)));
 }
 
-async function loadSnapshotAfterRequest(sourceId: string): Promise<Blob | null> {
-  for (let attempt = 0; attempt < 10; attempt += 1) {
-    try {
-      return await api.cameraSnapshot(sourceId);
-    } catch {
-      await new Promise((resolve) => setTimeout(resolve, 500));
-    }
+/** Ask the camera for a picture and wait for it; false when only the previous one is available. */
+async function requestNewSnapshot(sourceId: string): Promise<boolean> {
+  try {
+    const before = await snapshotTime(api.cameras, sourceId);
+    await api.requestCameraSnapshot(sourceId);
+    return await waitForNewSnapshot(api.cameras, sourceId, before);
+  } catch {
+    return false;
   }
-  return null;
 }
 
 async function loadCamera() {
@@ -50,18 +51,18 @@ async function loadCamera() {
   const sequence = ++loadSequence;
   const camera = active.value;
   message.value = "載入中…";
-  if (camera?.state === "online") {
-    message.value = "正在向鏡頭要求快照…";
-    await api.requestCameraSnapshot(selected.value).catch(() => {
-      message.value = "快照要求失敗，改讀取目前快照…";
-    });
-  }
   // A failed request must never leave the previous camera's image or AOI on screen.
   releaseImage();
   imageZoom.value = 1;
   points.value = [];
+  let isNew = false;
+  if (camera?.state === "online") {
+    message.value = "正在等鏡頭傳回新畫面…";
+    isNew = await requestNewSnapshot(camera.source_id);
+    if (sequence !== loadSequence) return;
+  }
   const [imageResult, aoiResult] = await Promise.allSettled([
-    camera?.snapshot_url ? loadSnapshotAfterRequest(selected.value) : Promise.resolve(null),
+    isNew || camera?.snapshot_url ? api.cameraSnapshot(selected.value) : Promise.resolve(null),
     api.cameraAoi(selected.value),
   ]);
   if (sequence !== loadSequence) return;
@@ -76,6 +77,7 @@ async function loadCamera() {
     message.value = "鏡頭回應逾時，尚未收到即時快照";
   }
   else if (imageResult.status === "rejected") message.value = "即時快照載入失敗";
+  else if (!isNew) message.value = "鏡頭沒有傳回新畫面，目前顯示的是上一張舊畫面";
   else if (aoiResult.status === "rejected") message.value = "AOI 載入失敗";
   else message.value = "";
 }
